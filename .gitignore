@@ -27,11 +27,14 @@
 # debug
 npm-debug.log*
 yarn-debug.log*
-yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# migration berisi hash PIN awal
+/supabase/migrations/202612220005_admin_pin_login.sql
 
 # vercel
 .vercel
