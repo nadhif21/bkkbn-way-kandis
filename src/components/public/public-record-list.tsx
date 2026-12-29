@@ -8,8 +8,9 @@ import { KbRowPopup } from "./kb-row-popup";
 import { RealtimeFilterForm } from "@/components/ui/realtime-filter-form";
 import { LoadingRegion } from "@/components/ui/loading-state";
 import type { KbInputPerson } from "./kb-input-dialog";
-import { periodModule } from "@/lib/periods/modules";
+import { monthLabel, periodModule } from "@/lib/periods/modules";
 import { periodTerms } from "@/lib/periods/shared";
+import { HighlightText } from "@/components/ui/highlight-text";
 
 const PAGE_SIZE = 25;
 
@@ -32,6 +33,7 @@ export function publicDisplayValue(record: Record<string, unknown>, field: Field
   if (value === null || value === undefined || value === "") return "—";
   if (field.type === "boolean") return value ? "Ya" : "Tidak";
   if (field.type === "date") return formatDate(value);
+  if (field.type === "month") return monthLabel(value);
   if (field.type === "select") return field.options?.find((option) => option.value === value)?.label ?? String(value);
   return String(value);
 }
@@ -237,7 +239,9 @@ export async function PublicRecordList({
                 return (
                   <tr key={id} data-kb-id={popupEnabled ? id : undefined} className={`align-top hover:bg-slate-50 ${popupEnabled ? "cursor-pointer hover:bg-sky-50" : ""}`}>
                     <td className="px-3 py-2 text-slate-500">{from + index + 1}</td>
-                    {columns.map((field) => (
+                    {columns.map((field) => {
+                      const text = publicDisplayValue(row, field);
+                      return (
                       <td key={field.name} className={`px-3 py-2 ${monthColumns.has(field.name) ? "text-center font-mono" : ""} ${field.name === "nik" || field.type === "date" ? "font-mono text-[13px]" : ""} ${field.type === "textarea" ? "min-w-48 whitespace-pre-wrap" : "whitespace-nowrap"}`}>
                         {popupEnabled && field.name === "family_id" ? (
                           <button
@@ -245,17 +249,18 @@ export async function PublicRecordList({
                             className="text-left font-medium text-teal-800 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700"
                             aria-haspopup="dialog"
                           >
-                            {publicDisplayValue(row, field)}
+                            <HighlightText text={text} query={q} />
                           </button>
-                        ) : monthColumns.has(field.name) && publicDisplayValue(row, field) !== "—" ? (
+                        ) : monthColumns.has(field.name) && text !== "—" ? (
                           <span className="inline-flex min-w-8 items-center justify-center rounded-sm bg-[#dce4df] px-1.5 py-0.5 font-mono text-xs font-medium text-[#134235]">
-                            {publicDisplayValue(row, field)}
+                            <HighlightText text={text} query={q} />
                           </span>
                         ) : (
-                          publicDisplayValue(row, field)
+                          <HighlightText text={text} query={q} />
                         )}
                       </td>
-                    ))}
+                      );
+                    })}
                     <td className="px-3 py-2">
                       <RowActions moduleKey={editModule} id={id} kbId={row.kb_id ? String(row.kb_id) : undefined} detail={listModule === publicModule.key ? publicModule.detail : undefined} />
                     </td>
@@ -279,20 +284,23 @@ export async function PublicRecordList({
               <article key={id} data-kb-id={popupEnabled ? id : undefined} className={`rounded-xl border border-slate-200 bg-white p-4 ${popupEnabled ? "cursor-pointer" : ""}`}>
                 <p className="mb-2 text-xs text-slate-500">No. {from + index + 1}</p>
                 <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-sm">
-                  {columns.map((field) => (
+                  {columns.map((field) => {
+                    const text = publicDisplayValue(row, field);
+                    return (
                     <div key={field.name} className="contents">
                       <dt className="text-slate-500">{field.label}</dt>
                       <dd className="break-words text-right text-slate-900">
                         {popupEnabled && field.name === "family_id" ? (
                           <button type="button" className="font-medium text-teal-800 underline-offset-2 hover:underline" aria-haspopup="dialog">
-                            {publicDisplayValue(row, field)}
+                            <HighlightText text={text} query={q} />
                           </button>
                         ) : (
-                          publicDisplayValue(row, field)
+                          <HighlightText text={text} query={q} />
                         )}
                       </dd>
                     </div>
-                  ))}
+                    );
+                  })}
                 </dl>
                 <div className="mt-3 border-t border-slate-100 pt-3">
                   <RowActions moduleKey={editModule} id={id} kbId={row.kb_id ? String(row.kb_id) : undefined} detail={listModule === publicModule.key ? publicModule.detail : undefined} />

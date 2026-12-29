@@ -4,6 +4,7 @@ import { useState } from "react";
 import { addArea, removePersonnel, savePersonnel } from "@/app/admin/(protected)/pengaturan/periode/actions";
 import type { CadreDraft, OfficialDraft, PersonnelCatalog, TeamDraft } from "@/lib/periods/personnel";
 import { adaptCadreType, adaptPosition, areaLabel, normalizeName, parseStructure, periodTerms, roleLabel, teamLabel, type OfficialRole, type PeriodStructure } from "@/lib/periods/shared";
+import { HighlightText } from "@/components/ui/highlight-text";
 import {
   ActionMessage,
   ConfirmButton,
@@ -188,10 +189,10 @@ export function CadreManager({ year, catalog }: ManagerProps) {
             ) : shown.map((item, index) => (
               <tr key={item.cadre_id}>
                 <td className="px-3 py-2 text-muted-foreground">{index + 1}</td>
-                <td className="px-3 py-2 font-medium">{item.name}</td>
-                <td className="px-3 py-2">{areaLabel(item.rt, item.lk) || "—"}</td>
-                <td className="px-3 py-2">{item.phone || "—"}</td>
-                <td className="px-3 py-2">{item.cadre_type || "—"}</td>
+                <td className="px-3 py-2 font-medium"><HighlightText text={item.name} query={search} /></td>
+                <td className="px-3 py-2"><HighlightText text={areaLabel(item.rt, item.lk) || "—"} query={search} /></td>
+                <td className="px-3 py-2"><HighlightText text={item.phone || "—"} query={search} /></td>
+                <td className="px-3 py-2"><HighlightText text={item.cadre_type || "—"} query={search} /></td>
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap justify-end gap-1">
                     <button type="button" className={smallButton} onClick={() => { setAdding(false); setEditing({ ...item }); }}>Ubah</button>

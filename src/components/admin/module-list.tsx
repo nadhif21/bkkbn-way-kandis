@@ -13,8 +13,9 @@ import { LoadingRegion } from "@/components/ui/loading-state";
 import { PeriodSelect } from "@/components/admin/period-filter";
 import { PeriodPersonnelPage } from "@/components/admin/period-personnel-page";
 import { cadreInfo, familyPlacement, loadPeriodContext, loadPeriods, resolvePeriod } from "@/lib/periods/data";
-import { periodModule, usesPeriod } from "@/lib/periods/modules";
+import { monthLabel, periodModule, usesPeriod } from "@/lib/periods/modules";
 import { isNewStructure, teamLabel } from "@/lib/periods/shared";
+import { HighlightText } from "@/components/ui/highlight-text";
 
 const PAGE_SIZE = 25;
 
@@ -35,16 +36,17 @@ function formatDate(value: unknown) {
   return `${day}/${month}/${year}`;
 }
 
-export function displayValue(record: Record<string, unknown>, field: FieldDefinition) {
+export function displayValue(record: Record<string, unknown>, field: FieldDefinition, limit = 80) {
   if (field.type === "reference") return relationLabel(record, field.name);
   const value = record[field.name];
   if (value === null || value === undefined || value === "") return "—";
   if (field.type === "boolean") return value ? "Ya" : "Tidak";
   if (field.type === "date") return formatDate(value);
+  if (field.type === "month") return monthLabel(value);
   if (field.type === "select") {
     return field.options?.find((option) => option.value === value)?.label ?? String(value);
   }
-  if (typeof value === "string" && value.length > 80) return `${value.slice(0, 77)}...`;
+  if (typeof value === "string" && Number.isFinite(limit) && value.length > limit) return `${value.slice(0, limit - 3)}...`;
   return String(value);
 }
 
@@ -320,23 +322,27 @@ export async function ModuleList({
                 const kbHref = kbId
                   ? buildQuery(`/admin/sub/kesertaan-kb/${kbId}/ubah`, { kembali: kbReturn, tahun: year })
                   : buildQuery("/admin/sub/kesertaan-kb/baru", { family_id: id, kembali: kbReturn, tahun: period ? year : undefined });
+                const cellText = (field: FieldDefinition) => displayValue(row, field, q ? Number.POSITIVE_INFINITY : 80);
                 return (
                   <tr key={id} className="align-top hover:bg-muted/30">
                     <td className="px-3 py-2 text-muted-foreground">{from + index + 1}</td>
-                    {listColumns.map((field) => (
+                    {listColumns.map((field) => {
+                      const text = cellText(field);
+                      return (
                       <td
                         key={field.name}
                         className={`px-3 py-2 ${monthColumns.has(field.name) ? "text-center font-mono" : ""} ${field.name === "nik" || field.type === "date" ? "font-mono text-[13px]" : ""}`}
                       >
-                        {monthColumns.has(field.name) && displayValue(row, field) !== "—" && displayValue(row, field) !== "" ? (
+                        {monthColumns.has(field.name) && text !== "—" && text !== "" ? (
                           <span className="inline-flex min-w-8 items-center justify-center rounded-sm bg-[#dce4df] px-1.5 py-0.5 font-mono text-xs font-medium text-[#134235]">
-                            {displayValue(row, field)}
+                            <HighlightText text={text} query={q} />
                           </span>
                         ) : (
-                          displayValue(row, field)
+                          <HighlightText text={text} query={q} />
                         )}
                       </td>
-                    ))}
+                      );
+                    })}
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap items-center justify-end gap-1">
                         {detailBase ? (
