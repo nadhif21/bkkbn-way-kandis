@@ -6,55 +6,6 @@ import { requireAdministratorForAction } from "@/lib/auth/administrator";
 import { describeDatabaseError } from "@/lib/supabase/errors";
 import type { FormState } from "@/app/admin/(protected)/actions";
 
-const fields = [
-  ["province", "Provinsi", true],
-  ["city", "Kabupaten/Kota", true],
-  ["district", "Kecamatan", true],
-  ["village", "Kelurahan", true],
-  ["environment", "Lingkungan", false],
-  ["rt_number", "RT", false],
-] as const;
-
-export async function saveReportSettings(_previous: FormState, formData: FormData): Promise<FormState> {
-  const auth = await requireAdministratorForAction();
-  if (!auth.ok) return { status: "error", message: auth.message };
-
-  const values: Record<string, string | null> = {};
-  const errors: Record<string, string> = {};
-  const submitted: Record<string, string> = {};
-
-  for (const [name, label, required] of fields) {
-    const value = String(formData.get(name) ?? "").trim();
-    submitted[name] = value;
-    if (required && !value) errors[name] = `${label} wajib diisi.`;
-    if (value.length > 150) errors[name] = `${label} maksimal 150 karakter.`;
-    values[name] = value || null;
-  }
-
-  if (Object.keys(errors).length > 0) {
-    return { status: "error", message: "Periksa kembali isian yang ditandai.", errors, values: submitted };
-  }
-
-  const { data: existing, error: readError } = await auth.supabase
-    .from("report_settings")
-    .select("id")
-    .limit(1)
-    .maybeSingle();
-  if (readError) return { status: "error", message: describeDatabaseError(readError), values: submitted };
-
-  const result = existing
-    ? await auth.supabase.from("report_settings").update(values).eq("id", existing.id).select("id").single()
-    : await auth.supabase.from("report_settings").insert(values).select("id").single();
-
-  if (result.error) {
-    return { status: "error", message: describeDatabaseError(result.error), values: submitted };
-  }
-
-
-  revalidatePath("/admin", "layout");
-  redirect("/admin/pengaturan?pesan=diubah");
-}
-
 export async function changeAdminPin(_previous: FormState, formData: FormData): Promise<FormState> {
   const auth = await requireAdministratorForAction();
   if (!auth.ok) return { status: "error", message: auth.message };

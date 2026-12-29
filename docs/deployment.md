@@ -9,7 +9,6 @@ Deployment ke Vercel hanya dilakukan setelah seluruh production blocker pada `do
 3. Environment variables untuk Production dan Preview:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - Opsional untuk Migrasi Data Lama: `LEGACY_SOURCE_TPK`, `LEGACY_SOURCE_AKSEPTOR`, `LEGACY_SOURCE_KERJA`, `LEGACY_SOURCE_KB`, `LEGACY_SOURCE_PENDATAAN`
 4. Jangan menambahkan secret key atau service role key. Aplikasi tidak memerlukannya.
 5. Pada Supabase, buka **Authentication → URL Configuration** dan isi **Site URL** dengan URL production. Tambahkan URL tersebut dan URL preview yang digunakan ke **Redirect URLs**.
 6. Pastikan pendaftaran pengguna baru nonaktif.
@@ -44,6 +43,6 @@ Pencabutan ini tidak menghapus data.
 ## Backup dan pemulihan data
 
 - Gunakan fitur backup proyek Supabase sesuai paket yang digunakan. Periksa jadwal dan retensi backup di dashboard Supabase.
-- Sebelum migrasi data lama, halaman **Pengaturan → Migrasi Data Lama** menyimpan salinan sumber ke bucket privat `legacy-sources` dan menyediakan berkas rekonsiliasi XLSX.
-- Sumber lama di Google Sheets dan website lama tetap dipertahankan sampai migrasi diterima.
+- Salinan sumber migrasi yang sudah tersimpan tetap berada di bucket privat `legacy-sources`.
+- Sumber lama di Google Sheets dan website lama tetap dipertahankan.
 - Pemulihan database dilakukan melalui backup Supabase oleh pemilik proyek. Pemulihan dapat menimpa perubahan yang dibuat setelah waktu backup.

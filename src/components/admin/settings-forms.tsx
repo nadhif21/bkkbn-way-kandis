@@ -2,20 +2,11 @@
 
 import { useActionState } from "react";
 import type { FormState } from "@/app/admin/(protected)/actions";
-import { changeAdminPin, saveProfile, saveReportSettings } from "@/app/admin/(protected)/pengaturan/actions";
+import { changeAdminPin, saveProfile } from "@/app/admin/(protected)/pengaturan/actions";
 
 const initialState: FormState = { status: "idle" };
 const inputClass =
   "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive";
-
-const regionFields = [
-  ["province", "Provinsi", true],
-  ["city", "Kabupaten/Kota", true],
-  ["district", "Kecamatan", true],
-  ["village", "Kelurahan", true],
-  ["environment", "Lingkungan", false],
-  ["rt_number", "RT", false],
-] as const;
 
 function Alert({ state }: { state: FormState }) {
   if (state.status === "success" && state.message) {
@@ -30,41 +21,6 @@ function Alert({ state }: { state: FormState }) {
     <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
       {state.message}
     </div>
-  );
-}
-
-export function ReportSettingsForm({ initial }: { initial: Record<string, string> }) {
-  const [state, action, pending] = useActionState(saveReportSettings, initialState);
-  return (
-    <form action={action} className="space-y-4" noValidate>
-      <Alert state={state} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        {regionFields.map(([name, label, required]) => (
-          <div key={name}>
-            <label htmlFor={`region-${name}`} className="mb-1.5 block text-sm font-medium">
-              {label}
-              {required ? <span className="text-destructive"> *</span> : null}
-            </label>
-            <input
-              id={`region-${name}`}
-              name={name}
-              defaultValue={state.values?.[name] ?? initial[name] ?? ""}
-              maxLength={150}
-              aria-invalid={Boolean(state.errors?.[name])}
-              className={inputClass}
-            />
-            {state.errors?.[name] ? <p className="mt-1 text-xs text-destructive">{state.errors[name]}</p> : null}
-          </div>
-        ))}
-      </div>
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
-      >
-        {pending ? "Menyimpan..." : "Simpan identitas wilayah"}
-      </button>
-    </form>
   );
 }
 

@@ -14,8 +14,8 @@ Pada Kesertaan KB, tombol **Mendata** membuka daftar kesertaan agar pengunjung d
 
 ## Administrator
 
-1. Buka `/admin` dan masuk dengan PIN 4 digit administrator. PIN dapat diganti melalui **Pengaturan → PIN administrator**.
-2. Menu administrasi menyediakan dashboard, seluruh modul pendataan, master kader dan tim TPK, laporan dan ekspor, manajemen periode, identitas wilayah, tanda tangan, dan migrasi data lama.
+1. Buka `/admin` dan masuk dengan PIN 4 digit administrator. PIN dapat diganti melalui **PIN Administrator**.
+2. Menu administrasi menyediakan dashboard, seluruh modul pendataan, master kader dan pendamping, laporan dan ekspor, manajemen periode, tanda tangan, dan PIN administrator.
 3. Administrator dapat menambah, melihat, mengubah, dan menghapus data.
 4. Pilih **Keluar** untuk mengakhiri sesi.
 

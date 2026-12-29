@@ -33,7 +33,7 @@ Aplikasi tidak memiliki halaman pendaftaran. Akun yang login tetapi tidak tercat
 
 Login administrator di `/admin` menggunakan PIN 4 digit. Email dan kata sandi tidak diperlukan.
 
-Setelah migration `202612220005_admin_pin_login.sql` dijalankan, buka `/admin`, masukkan PIN awal yang dipegang pemilik proyek, lalu segera ganti PIN melalui **Pengaturan → PIN administrator**.
+Setelah migration `202612220005_admin_pin_login.sql` dijalankan, buka `/admin`, masukkan PIN awal yang dipegang pemilik proyek, lalu segera ganti PIN melalui **PIN Administrator**.
 
 Ketentuan login PIN:
 
@@ -47,11 +47,6 @@ Ketentuan login PIN:
 
 Buka `/admin`, lalu masuk dengan PIN administrator. Unggah gambar tanda tangan melalui **Pengaturan → Tanda Tangan**.
 
-## 5. Migrasi data lama
+## 5. Data lama
 
-1. Buka **Pengaturan → Migrasi Data Lama**.
-2. Buat pratinjau, unduh berkas rekonsiliasi, dan periksa baris yang ditahan.
-3. Centang konfirmasi dan jalankan impor.
-4. Cocokkan jumlah data menggunakan bagian 8 pada `docs/supabase-verification.sql`.
-
-Sumber data lama dan website lama tidak diubah oleh proses ini.
+Data tahun 2026 sudah berada di database. Menu migrasi data lama tidak lagi ditampilkan. Sumber data lama dan website lama tetap dipertahankan.

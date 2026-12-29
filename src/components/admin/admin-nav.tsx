@@ -39,9 +39,8 @@ const groupsFor = (terms: PeriodTerms) => [
     label: "Pengaturan",
     items: [
       { href: "/admin/pengaturan/periode", label: "Manajemen Periode" },
-      { href: "/admin/pengaturan", label: "Identitas Wilayah" },
       { href: "/admin/pengaturan/tanda-tangan", label: "Tanda Tangan" },
-      { href: "/admin/pengaturan/migrasi-data", label: "Migrasi Data Lama" },
+      { href: "/admin/pengaturan", label: "PIN Administrator" },
     ],
   },
 ];
