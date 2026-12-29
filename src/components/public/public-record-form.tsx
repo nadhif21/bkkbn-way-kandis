@@ -104,7 +104,7 @@ export function PublicRecordForm({
                 describedBy={describedBy || undefined}
               />
             );
-          } else if (field.type === "select" || field.type === "kb-code" || field.type === "reference") {
+          } else if (field.type === "select" || field.type === "month" || field.type === "kb-code" || field.type === "reference") {
             const options =
               field.type === "reference" && field.reference ? referenceOptions[field.reference] ?? [] : field.options ?? [];
             const hasValue = options.some((option) => option.value === value);

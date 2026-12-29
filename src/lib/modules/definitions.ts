@@ -42,6 +42,19 @@ export const MONTHS = [
   { column: "des", label: "Desember", short: "Des" },
 ];
 
+export const MONTH_OPTIONS = MONTHS.map((month, index) => ({
+  value: String(index + 1),
+  label: month.label,
+}));
+
+export const KRS_TARGETS = [
+  { value: "Calon Pengantin", label: "Calon Pengantin" },
+  { value: "PUS", label: "PUS" },
+  { value: "Ibu Hamil", label: "Ibu Hamil" },
+  { value: "Ibu Pasca Salin", label: "Ibu Pasca Salin" },
+  { value: "Baduta", label: "Baduta" },
+];
+
 const cadreReference: FieldDefinition = {
   name: "cadre_id",
   label: "Kader",

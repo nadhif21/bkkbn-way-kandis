@@ -7,7 +7,7 @@ import { getModule, UUID_PATTERN } from "@/lib/modules/definitions";
 import { validateModuleForm } from "@/lib/modules/validation";
 import { describeDatabaseError } from "@/lib/supabase/errors";
 import { loadPeriods } from "@/lib/periods/data";
-import { periodModule, usesPeriod } from "@/lib/periods/modules";
+import { applyMonthDates, periodModule, usesPeriod } from "@/lib/periods/modules";
 import { parseYear } from "@/lib/periods/shared";
 
 export type FormState = {
@@ -62,10 +62,14 @@ export async function saveRecord(
   }
 
   const structure = periods?.periods.find((period) => period.year === periodYear)?.structure;
-  const { values, errors } = validateModuleForm(periods ? periodModule(definition, structure) : definition, formData);
+  const formDefinition = periods ? periodModule(definition, structure) : definition;
+  const { values, errors } = validateModuleForm(formDefinition, formData);
+  applyMonthDates(formDefinition.fields, values, errors, periodYear);
   if (periodYear && definition.key === "tpk" && typeof values.reporting_date === "string" && !errors.reporting_date) {
     if (Number(values.reporting_date.slice(0, 4)) !== periodYear) {
-      errors.reporting_date = `Tanggal pelaporan harus berada pada periode ${periodYear}.`;
+      errors.reporting_date = formDefinition.fields.some((field) => field.name === "reporting_date" && field.type === "month")
+        ? `Bulan harus berada pada periode ${periodYear}.`
+        : `Tanggal pelaporan harus berada pada periode ${periodYear}.`;
     }
   }
   if (Object.keys(errors).length > 0) {

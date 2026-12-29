@@ -24,3 +24,5 @@ Pada Kesertaan KB, tombol **Mendata** membuka daftar kesertaan agar pengunjung d
 Setiap periode memiliki struktur kepengurusannya sendiri. Periode 2026 tetap memakai PPKBD, SUB PPKBD, dan Tim TPK. Periode baru memakai Ketua Tam, KB dan Dalduk, serta Pendampingan KRS per orang. Menu, formulir, dan laporan mengikuti struktur periode yang sedang dibuka.
 
 Kader dan Pendamping KRS dapat ditugaskan pada beberapa RT dengan menuliskannya memakai garis miring, misalnya `01/02`.
+
+Formulir Pendampingan KRS pada periode baru meminta Bulan, Nama Pendamping KRS, Sasaran, tiga jumlah, intervensi, Frekuensi, sumber pendanaan, pelaku, Sumber Data, dan Keterangan. Semua isian wajib. Frekuensi langsung terpilih **Bulan** dan Sumber Data langsung terpilih **langsung**. Satu pendamping boleh mengirim lebih dari satu catatan untuk bulan dan sasaran yang sama. Periode 2026 tetap memakai tanggal, tim, dan sasaran teks bebas.

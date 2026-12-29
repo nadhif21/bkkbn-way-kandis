@@ -76,6 +76,12 @@ function validateField(
       return isValidDate(text)
         ? { value: text }
         : { value: text, error: `${field.label} harus berupa tanggal yang valid.` };
+    case "month": {
+      if (!/^(1[0-2]|[1-9])$/.test(text)) {
+        return { value: text, error: `${field.label} harus dipilih dari Januari sampai Desember.` };
+      }
+      return { value: String(Number(text)) };
+    }
     case "select": {
       const allowed = field.options?.some((option) => option.value === text);
       return allowed

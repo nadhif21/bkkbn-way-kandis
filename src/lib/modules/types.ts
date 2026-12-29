@@ -4,6 +4,7 @@ export type FieldType =
   | "number"
   | "integer"
   | "date"
+  | "month"
   | "select"
   | "boolean"
   | "reference"

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { areaOptions, cadreOptions, loadPeriodContext, loadPeriods, resolvePeriod, teamOptions } from "@/lib/periods/data";
-import { periodModule, usesPeriod } from "@/lib/periods/modules";
+import { monthFormValues, periodModule, usesPeriod } from "@/lib/periods/modules";
 import { RecordForm } from "@/components/admin/record-form";
 import { ErrorNotice } from "@/components/admin/notice";
 import { requireAdministrator } from "@/lib/auth/administrator";
@@ -70,6 +70,7 @@ export async function RecordEditor({ definition: baseDefinition, recordId, searc
       for (const field of definition.fields) {
         initialValues[field.name] = toInputValue(row[field.name]);
       }
+      Object.assign(initialValues, monthFormValues(definition.fields, initialValues));
     }
   } else {
     for (const field of definition.fields) {

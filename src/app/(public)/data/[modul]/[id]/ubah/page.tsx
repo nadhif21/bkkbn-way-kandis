@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { PublicRecordForm } from "@/components/public/public-record-form";
 import { getPublicRecord, identityValue, loadPublicReferences } from "@/lib/public/data";
 import { getPublicModule, publicFields, publicListPath, publicModuleFor } from "@/lib/public/modules";
-import { periodModule } from "@/lib/periods/modules";
+import { monthFormValues, periodModule } from "@/lib/periods/modules";
 
 export const metadata: Metadata = {
   title: "Ubah Data | BKKBN Way Kandis",
@@ -43,6 +43,7 @@ async function Content({ params }: { params: Promise<{ modul: string; id: string
   const initialValues: Record<string, string> = {};
   if (record.ok) {
     for (const field of definition.fields) initialValues[field.name] = toInputValue(record.row[field.name]);
+    Object.assign(initialValues, monthFormValues(definition.fields, initialValues));
   }
 
   const locked: string[] = [];

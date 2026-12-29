@@ -8,7 +8,7 @@ import { publicClientKey } from "@/lib/public/client-key";
 import { getPublicRecord, loadActivePeriod } from "@/lib/public/data";
 import { getPublicModule, publicFields, publicListPath } from "@/lib/public/modules";
 import { createClient } from "@/lib/supabase/server";
-import { periodModule } from "@/lib/periods/modules";
+import { applyMonthDates, periodModule } from "@/lib/periods/modules";
 import { parseYear } from "@/lib/periods/shared";
 
 export type PublicFormState = {
@@ -74,9 +74,12 @@ export async function savePublicRecord(
     { ...definition, fields: definition.fields.filter((field) => editable.has(field.name) || recordId !== null) },
     validationData,
   );
+  applyMonthDates(definition.fields, validation.values, validation.errors, periodYear);
   const reportingDate = validation.values.reporting_date;
   if (periodYear && typeof reportingDate === "string" && !validation.errors.reporting_date && Number(reportingDate.slice(0, 4)) !== periodYear) {
-    validation.errors.reporting_date = `Tanggal pelaporan harus berada pada periode ${periodYear}.`;
+    validation.errors.reporting_date = definition.fields.some((field) => field.name === "reporting_date" && field.type === "month")
+      ? `Bulan harus berada pada periode ${periodYear}.`
+      : `Tanggal pelaporan harus berada pada periode ${periodYear}.`;
   }
   if (Object.keys(validation.errors).length > 0) {
     return {

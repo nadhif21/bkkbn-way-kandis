@@ -71,7 +71,7 @@ export function publicModuleFor(item: PublicModule, structure: unknown): PublicM
         ...item,
         definition,
         cardTitle: "Jumlah Pendampingan KRS Kelompok Sasaran",
-        identityHint: "Ketik sasaran yang tercatat pada data ini. Jika sasaran kosong, ketik nama Pendamping KRS.",
+        identityHint: "Ketik sasaran yang tercatat, misalnya PUS, Ibu Hamil, atau Baduta. Jika sasaran kosong, ketik nama Pendamping KRS.",
       };
     case "acceptors":
       return { ...item, definition, cardTitle: `Data Akseptor ${terms.cadreGroup} Kelurahan Way Kandis` };
