@@ -35,8 +35,8 @@ export async function RecordEditor({ definition: baseDefinition, recordId, searc
   const supabase = await createClient();
   const periods = await loadPeriods(supabase);
   if (periods && !usesPeriod(baseDefinition.key)) redirect(baseDefinition.path);
-  const definition = periods ? periodModule(baseDefinition) : baseDefinition;
   let period = periods ? resolvePeriod(periods, searchParams.tahun ?? searchParams.report_year) : null;
+  let definition = periods ? periodModule(baseDefinition, period?.structure) : baseDefinition;
   const initialValues: Record<string, string> = {};
   let loadError: string | null = null;
 
@@ -54,6 +54,7 @@ export async function RecordEditor({ definition: baseDefinition, recordId, searc
         if (definition.key === "kb") period = resolvePeriod(periods, String(row.report_year));
         if (definition.key === "acceptors") period = resolvePeriod(periods, String(row.period_year));
         if (definition.key === "tpk") period = resolvePeriod(periods, String(row.reporting_date).slice(0, 4));
+        definition = periodModule(baseDefinition, period.structure);
         if (definition.key === "families") {
           const membership = await supabase
             .from("period_families")

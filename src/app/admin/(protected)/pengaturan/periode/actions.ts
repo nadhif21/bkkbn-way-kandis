@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireAdministratorForAction } from "@/lib/auth/administrator";
 import { UUID_PATTERN } from "@/lib/modules/definitions";
 import type { CadreDraft, OfficialDraft, PeriodDraft, TeamDraft } from "@/lib/periods/personnel";
-import { normalizeName } from "@/lib/periods/shared";
+import { loadPeriods } from "@/lib/periods/data";
+import { isNewStructure, normalizeName, parseStructure, STRUCTURE_MIGRATION } from "@/lib/periods/shared";
 import { describeDatabaseError } from "@/lib/supabase/errors";
 
 export type PeriodActionResult = { ok: boolean; message: string };
@@ -31,7 +32,7 @@ function cadreItem(item: CadreDraft) {
     phone: clean(item.phone, 30),
     address: clean(item.address, 500),
     cadre_type: clean(item.cadre_type, 100),
-    rt: clean(item.rt, 20),
+    rt: clean(item.rt, 100),
     lk: clean(item.lk, 150),
   };
 }
@@ -39,8 +40,10 @@ function cadreItem(item: CadreDraft) {
 function teamItem(item: TeamDraft) {
   return {
     team_id: id(item.team_id),
-    team_number: clean(item.team_number, 50),
+    team_number: clean(item.team_number, 150),
     description: clean(item.description, 500),
+    rt: clean(item.rt, 100),
+    lk: clean(item.lk, 150),
   };
 }
 
@@ -71,17 +74,24 @@ export async function createPeriod(year: number, sourceYear: number, draft: Peri
   if (!auth.ok) return { ok: false, message: auth.message };
   if (!validYear(year) || !validYear(sourceYear)) return { ok: false, message: "Tahun periode tidak valid." };
 
+  const structure = parseStructure(draft.structure);
+  const periods = await loadPeriods(auth.supabase);
+  const supported = Boolean(periods?.periods.some((period) => period.structure));
+  if (!supported && isNewStructure(structure)) {
+    return { ok: false, message: `Struktur baru belum tersedia. Jalankan migration ${STRUCTURE_MIGRATION} di Supabase.` };
+  }
   const cadres = (draft.cadres ?? []).slice(0, 500).map(cadreItem);
   const teams = (draft.teams ?? []).slice(0, 200).map(teamItem);
   const duplicateCadre = hasDuplicate(cadres.map((item) => normalizeName(item.name))) ?? hasDuplicate(cadres.flatMap((item) => (item.cadre_id ? [item.cadre_id] : [])));
   if (duplicateCadre) return { ok: false, message: "Ada kader yang tercantum lebih dari satu kali." };
-  const duplicateTeam = hasDuplicate(teams.map((item) => normalizeName(item.team_number.replace(/^tim\s+/i, ""))));
-  if (duplicateTeam) return { ok: false, message: `Tim ${duplicateTeam} tercantum lebih dari satu kali.` };
+  const duplicateTeam = hasDuplicate(teams.map((item) => normalizeName(isNewStructure(structure) ? item.team_number : item.team_number.replace(/^tim\s+/i, ""))));
+  if (duplicateTeam) return { ok: false, message: `${isNewStructure(structure) ? "Pendamping KRS" : "Tim"} ${duplicateTeam} tercantum lebih dari satu kali.` };
 
   const { error } = await auth.supabase.rpc("admin_create_period", {
     p_year: year,
     p_source_year: sourceYear,
     p_payload: {
+      structure,
       cadres,
       teams,
       ppkbd: draft.ppkbd ? officialItem(draft.ppkbd) : null,
@@ -126,6 +136,12 @@ export async function savePersonnel(
   if (!validYear(year) || !KINDS.has(kind)) return { ok: false, message: "Permintaan tidak valid." };
   const payload =
     kind === "cadre" ? cadreItem(item as CadreDraft) : kind === "team" ? teamItem(item as TeamDraft) : officialItem(item as OfficialDraft);
+  if ("rt" in payload && /[/,;]/.test(payload.rt)) {
+    const periods = await loadPeriods(auth.supabase);
+    if (!periods?.periods.some((period) => period.structure)) {
+      return { ok: false, message: `Penugasan beberapa RT belum tersedia. Jalankan migration ${STRUCTURE_MIGRATION} di Supabase.` };
+    }
+  }
   const { error } = await auth.supabase.rpc("admin_save_period_personnel", { p_year: year, p_kind: kind, p_item: payload });
   if (error) return { ok: false, message: describeDatabaseError(error) };
   refresh();

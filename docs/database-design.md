@@ -21,7 +21,7 @@ Migration disusun untuk diperiksa sebelum dijalankan melalui Supabase SQL Editor
 | `pregnancy_checkups` | Riwayat pemeriksaan dan pendampingan kehamilan. |
 | `signature_settings` | Pengaturan tanda tangan kader Sub PPKBD dan PLKB. |
 | `report_settings` | Identitas wilayah untuk dokumen laporan. |
-| `report_archives` | Arsip laporan yang telah dihasilkan. |
+| `report_archives` | Arsip laporan yang dihapus oleh migration `202612280011_remove_report_archives.sql`. |
 | `activity_logs` | Log aktivitas yang dihapus oleh migration `202612220008_remove_activity_logs.sql`. |
 
 Seluruh tabel aplikasi berada pada schema `public`. Schema `auth` hanya digunakan sebagai tujuan foreign key `profiles.user_id` ke `auth.users.id`.
@@ -48,7 +48,6 @@ Tabel lainnya menggunakan `id` bertipe UUID sebagai primary key dengan nilai awa
 | `pregnancy_records.cadre_id` | `cadres.id` | `RESTRICT` |
 | `pregnancy_checkups.pregnancy_id` | `pregnancy_records.id` | `RESTRICT` |
 | `pregnancy_checkups.recorded_by` | `cadres.id` | `RESTRICT` |
-| `report_archives.generated_by` | `profiles.user_id` | `RESTRICT` |
 | `activity_logs.user_id` | `profiles.user_id` | `RESTRICT` |
 
 `ON DELETE RESTRICT` mencegah penghapusan data induk yang masih dirujuk oleh riwayat. Kader memiliki kolom `deleted_at` untuk penghapusan lunak.
@@ -140,8 +139,6 @@ Nilai awal `report_settings`:
 | `pregnancy_checkups_recorded_by_idx` | `recorded_by` |
 | `signature_settings_active_signer_type_key` | `signer_type` untuk tanda tangan aktif, unik |
 | `report_settings_single_row` | ekspresi konstan, unik |
-| `report_archives_report_type_report_year_idx` | `report_type`, `report_year` |
-| `report_archives_generated_by_idx` | `generated_by` |
 | `activity_logs_created_at_idx` | `created_at` |
 | `activity_logs_user_id_idx` | `user_id` |
 
@@ -150,8 +147,6 @@ Primary key setiap tabel juga memiliki index unik.
 ## Waktu pencatatan
 
 Fungsi `public.set_updated_at()` dipanggil oleh trigger `<nama_tabel>_set_updated_at` untuk memperbarui `updated_at` setiap kali baris diubah pada tabel yang memiliki kolom tersebut.
-
-`report_archives` memakai `generated_at`. `activity_logs` memakai `created_at` dan bersifat hanya tambah.
 
 ## Keamanan dan RLS
 
@@ -168,7 +163,7 @@ Migration mencabut seluruh privilege pada ke-15 tabel aplikasi dari `PUBLIC`, `a
 | Kategori | Tabel | Privilege untuk `authenticated` | Privilege yang tidak diberikan |
 |---|---|---|---|
 | Profil administrator | `profiles` | `SELECT`, `UPDATE` | `INSERT`, `DELETE`, `TRUNCATE`, `REFERENCES`, `TRIGGER`, dan privilege tabel lainnya |
-| Tabel operasional | `cadres`, `tpk_teams`, `tpk_assistance_records`, `acceptors`, `sub_family_records`, `sub_kb_records`, `children`, `child_growth_records`, `pregnancy_records`, `pregnancy_checkups`, `signature_settings`, `report_settings`, `report_archives` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | `TRUNCATE`, `REFERENCES`, `TRIGGER`, dan privilege tabel lainnya |
+| Tabel operasional | `cadres`, `tpk_teams`, `tpk_assistance_records`, `acceptors`, `sub_family_records`, `sub_kb_records`, `children`, `child_growth_records`, `pregnancy_records`, `pregnancy_checkups`, `signature_settings`, `report_settings` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | `TRUNCATE`, `REFERENCES`, `TRIGGER`, dan privilege tabel lainnya |
 | Log aktivitas | `activity_logs` | `SELECT`, `INSERT` | `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES`, `TRIGGER`, dan privilege tabel lainnya |
 
 Role `anon` dan `PUBLIC` tidak memiliki privilege pada tabel aplikasi. Migration tidak mengubah hak akses `service_role`.
@@ -208,7 +203,7 @@ Migration `202612220005_admin_pin_login.sql` menambahkan login administrator men
 - Fungsi `admin_pin_login` memeriksa PIN, membatasi percobaan yang salah, dan membuat sesi selama 12 jam.
 - Fungsi `is_administrator()` mengembalikan benar jika pengguna tercatat di `profiles` atau jika header `x-bkkbn-admin-session` berisi token sesi PIN yang masih berlaku.
 - Role `anon` mendapat privilege pada tabel operasional, tetapi policy RLS hanya mengizinkan akses jika sesi PIN valid.
-- Policy storage untuk sesi PIN mengikuti hak administrator sebelumnya pada bucket `signatures`, `reports`, dan `legacy-sources`.
+- Policy storage untuk sesi PIN mengikuti hak administrator sebelumnya pada bucket `signatures` dan `legacy-sources`.
 - Fungsi `admin_pin_change` hanya dapat mengubah PIN dari sesi administrator dan mengeluarkan sesi PIN lain.
 
 ## Akses publik
@@ -224,7 +219,7 @@ Migration `202612220004_public_access.sql` menyediakan akses publik terbatas ses
 - Master kader dan tim TPK hanya tersedia sebagai pilihan nama atau nomor.
 - Penambahan dan perubahan publik dicatat di `activity_logs` dengan `user_id` kosong dan tanpa isi data pribadi.
 - Frekuensi permintaan dibatasi melalui tabel `public_request_limits`, yang tidak dapat dibaca langsung oleh `anon` atau `authenticated`.
-- Profil administrator, log aktivitas, pengaturan tanda tangan, arsip, dan tabel pembatasan tidak dapat dibaca publik.
+- Profil administrator, log aktivitas, pengaturan tanda tangan, dan tabel pembatasan tidak dapat dibaca publik.
 - Fungsi internal tidak dapat dijalankan oleh `anon` atau `authenticated`.
 
 ## Rancangan Storage
@@ -234,16 +229,16 @@ Bucket dibuat oleh migration `202612220002_private_storage.sql` dan `20261222000
 | Bucket | Visibility | Isi | Contoh lokasi |
 |---|---|---|---|
 | `signatures` | Privat | Gambar tanda tangan PNG/JPEG, maksimal 2 MB | `kader-sub-ppkbd-<waktu>.png`, `plkb-<waktu>.png` |
-| `reports` | Privat | Arsip PDF laporan, maksimal 20 MB | `kesertaan-kb/2026/`, `tpk/2026/`, `akseptor/2026/`, `baduta-balita/2026/`, `ibu-hamil/2026/` |
 | `legacy-sources` | Privat | Salinan sumber data lama dan berkas rekonsiliasi migrasi, maksimal 20 MB | `snapshots/`, `reconciliation/` |
 
 Kebijakan akses:
 
 - Pengunjung publik dan pengguna anonim hanya dapat membaca objek pada bucket `signatures` yang merupakan gambar tanda tangan aktif, agar gambar tersebut dapat dicantumkan pada PDF laporan publik. Policy ini dibuat oleh `202612220004_public_access.sql`.
-- Pengunjung publik tidak dapat membaca objek pada bucket `reports` dan `legacy-sources`, serta tidak dapat mengunggah, mengubah, atau menghapus objek pada seluruh bucket.
+- Pengunjung publik tidak dapat membaca objek pada bucket `legacy-sources`, serta tidak dapat mengunggah, mengubah, atau menghapus objek pada seluruh bucket.
 - Pengguna yang sudah login tetapi tidak terdaftar di `profiles` tidak mendapat akses.
 - Administrator yang terdaftar di `profiles` dapat membaca, mengunggah, mengubah, dan menghapus objek pada bucket `signatures`.
-- Administrator hanya dapat membaca dan menambahkan objek pada bucket `reports` dan `legacy-sources`. Kedua bucket tidak memiliki policy pembaruan atau penghapusan agar arsip dan salinan sumber tetap utuh.
+- Administrator hanya dapat membaca dan menambahkan objek pada bucket `legacy-sources`. Bucket ini tidak memiliki policy pembaruan atau penghapusan agar salinan sumber tetap utuh.
+- Akses ke bucket `reports` dicabut oleh `202612280011_remove_report_archives.sql`. Bucket tersebut dapat dihapus melalui dashboard Supabase.
 - Pemeriksaan akses menggunakan fungsi `public.is_administrator()`.
 - File privat dibuka melalui signed URL atau melalui server yang memverifikasi sesi administrator.
 - Service role key tidak digunakan di browser.
@@ -260,6 +255,9 @@ Migration `202612280009_period_management.sql` menambahkan pengelolaan data per 
 - Seluruh data yang sudah ada dimasukkan ke periode 2026.
 - Fungsi publik hanya mengakses periode aktif.
 - Migration `202612280010_remove_period_lock_and_delete_period.sql` menghapus penguncian periode dan menambahkan `admin_delete_period`. Fungsi ini menghapus periode yang tidak aktif beserta Kesertaan KB, Pendampingan TPK, Akseptor, dan penugasan personelnya. Data Kerja SUB PPKBD tetap disimpan.
+- Migration `202612280012_period_structure.sql` menambahkan `periods.structure`. Nilai `legacy` memakai PPKBD, SUB PPKBD, dan Tim TPK. Nilai `pendamping` memakai Ketua Tam, KB dan Dalduk, dan Pendampingan KRS per orang.
+- `period_cadres.area_ids` dan `period_teams.area_ids` menyimpan beberapa RT/LK yang ditugaskan. `period_cadres.area_id` tetap berisi wilayah pertama.
+- Pada struktur `pendamping`, setiap baris `period_teams` mewakili satu Pendamping KRS dan namanya disimpan di `team_number`.
 
 ## Hal yang masih memerlukan keputusan
 
@@ -269,5 +267,3 @@ Migration `202612280009_period_management.sql` menambahkan pengelolaan data per 
 4. Metode kontrasepsi pada `acceptors.contraceptive_method` belum dibatasi ke daftar kode karena format sumber kolom tersebut belum ditentukan.
 5. Tanggal pemeriksaan kehamilan yang mendahului tanggal pendataan kehamilan belum dibatasi oleh constraint, karena spesifikasi mengizinkan pengecualian dengan alasan yang diverifikasi.
 6. Data lama yang tidak sesuai constraint perlu diperiksa sebelum diimpor. Constraint akan menolak nilai yang tidak sesuai, dan data tersebut tidak dihapus otomatis oleh migration.
-7. Jenis laporan pada `report_archives.report_type` belum dibatasi ke daftar tetap karena format laporan selain Kesertaan KB masih dapat disesuaikan.
-8. Kolom `report_archives.report_period` ditambahkan sebagai teks opsional untuk menyimpan periode laporan selain tahun.

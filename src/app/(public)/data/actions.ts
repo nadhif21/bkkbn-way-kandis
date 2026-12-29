@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { UUID_PATTERN } from "@/lib/modules/definitions";
 import { validateModuleForm } from "@/lib/modules/validation";
 import { publicClientKey } from "@/lib/public/client-key";
-import { getPublicRecord } from "@/lib/public/data";
+import { getPublicRecord, loadActivePeriod } from "@/lib/public/data";
 import { getPublicModule, publicFields, publicListPath } from "@/lib/public/modules";
 import { createClient } from "@/lib/supabase/server";
 import { periodModule } from "@/lib/periods/modules";
@@ -46,7 +46,8 @@ export async function savePublicRecord(
   }
 
   const periodYear = parseYear(formData.get("period_year"));
-  const definition = periodYear ? periodModule(publicModule.definition) : publicModule.definition;
+  const structure = periodYear ? (await loadActivePeriod())?.structure : undefined;
+  const definition = periodYear ? periodModule(publicModule.definition, structure) : publicModule.definition;
   const editable = new Set(publicFields(definition, recordId !== null).map((field) => field.name));
   const validationData = new FormData();
   for (const field of definition.fields) {

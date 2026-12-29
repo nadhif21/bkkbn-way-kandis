@@ -15,6 +15,12 @@ Pada Kesertaan KB, tombol **Mendata** membuka daftar kesertaan agar pengunjung d
 ## Administrator
 
 1. Buka `/admin` dan masuk dengan PIN 4 digit administrator. PIN dapat diganti melalui **Pengaturan → PIN administrator**.
-2. Menu administrasi menyediakan dashboard, seluruh modul pendataan, master kader dan tim TPK, laporan dan ekspor, arsip laporan, identitas wilayah, tanda tangan, dan migrasi data lama.
+2. Menu administrasi menyediakan dashboard, seluruh modul pendataan, master kader dan tim TPK, laporan dan ekspor, manajemen periode, identitas wilayah, tanda tangan, dan migrasi data lama.
 3. Administrator dapat menambah, melihat, mengubah, dan menghapus data.
 4. Pilih **Keluar** untuk mengakhiri sesi.
+
+## Struktur kepengurusan per periode
+
+Setiap periode memiliki struktur kepengurusannya sendiri. Periode 2026 tetap memakai PPKBD, SUB PPKBD, dan Tim TPK. Periode baru memakai Ketua Tam, KB dan Dalduk, serta Pendampingan KRS per orang. Menu, formulir, dan laporan mengikuti struktur periode yang sedang dibuka.
+
+Kader dan Pendamping KRS dapat ditugaskan pada beberapa RT dengan menuliskannya memakai garis miring, misalnya `01/02`.

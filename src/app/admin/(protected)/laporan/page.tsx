@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ArchiveForm } from "@/components/admin/archive-form";
 import { ErrorNotice } from "@/components/admin/notice";
 import { requireAdministrator } from "@/lib/auth/administrator";
 import { loadReferenceOptions } from "@/lib/modules/references";
@@ -13,7 +11,6 @@ import { createClient } from "@/lib/supabase/server";
 import { KbReport } from "@/components/reports/kb-report";
 import { PpkbdReport } from "@/components/reports/ppkbd-report";
 import { isKbFormatReport, isPpkbdFormatReport } from "@/lib/reports/kb-format";
-import { defaultArchiveTitle } from "@/lib/reports/filename";
 import { ReportExportLinks } from "@/components/reports/report-export-links";
 import { PrintButton } from "@/components/public/print-button";
 import { LoadingRegion } from "@/components/ui/loading-state";
@@ -126,24 +123,7 @@ async function ReportContent({
     }
   }
 
-  const archiveTitle =
-    report && !("error" in filters)
-      ? defaultArchiveTitle(filters, {
-          cadreName: filters.cadreId ? cadres.find((cadre) => cadre.value === filters.cadreId)?.label : undefined,
-          teamName: filters.teamId ? teams.find((team) => team.value === filters.teamId)?.label : undefined,
-          period: report.period,
-          ppkbdMonthLabel: report.ppkbdFormat?.monthLabel,
-        })
-      : "";
-
   const query = "error" in filters ? new URLSearchParams() : filtersToQuery(filters);
-  const hiddenFilters: Record<string, string> = {};
-  query.forEach((item, key) => {
-    hiddenFilters[key] = item;
-  });
-  const archiveKey = new URLSearchParams(query);
-  archiveKey.delete("nama_pkkbd");
-  archiveKey.delete("nama_plkb");
   const signers =
     report && isPpkbdFormatReport(report)
       ? {
@@ -159,7 +139,7 @@ async function ReportContent({
         cadres={cadres}
         teams={teams}
         signers={signers}
-        periods={periods?.periods.map(({ year, is_active }) => ({ year, is_active }))}
+        periods={periods?.periods.map(({ year, is_active, structure }) => ({ year, is_active, structure }))}
         values={{
           jenis: value("jenis"),
           tahun: periodYear ? String(periodYear) : value("tahun"),
@@ -200,13 +180,6 @@ async function ReportContent({
                 />
               </div>
             </div>
-            <div className="mt-4 border-t border-border pt-4">
-              <ArchiveForm
-                key={archiveKey.toString()}
-                filters={hiddenFilters}
-                defaultTitle={archiveTitle}
-              />
-            </div>
           </section>
 
           {isPpkbdFormatReport(report) ? (
@@ -230,11 +203,6 @@ async function ReportContent({
               </section>
             </>
           )}
-          <p className="text-sm print:hidden">
-            <Link href="/admin/arsip-laporan" className="text-teal-700 hover:underline">
-              Lihat arsip laporan
-            </Link>
-          </p>
         </>
       ) : null}
       </LoadingRegion>

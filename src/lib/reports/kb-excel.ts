@@ -57,7 +57,7 @@ export async function createKbExcelReport(report: ReportDocument): Promise<Buffe
   workbook.creator = "Sistem Informasi BKKBN Kelurahan Way Kandis";
   workbook.created = new Date();
 
-  const sheet = workbook.addWorksheet("Laporan SUB PPKBD", {
+  const sheet = workbook.addWorksheet(report.structure === "pendamping" ? "Laporan KB dan Dalduk" : "Laporan SUB PPKBD", {
     pageSetup: {
       orientation: "landscape",
       paperSize: 1 as ExcelJS.PaperSize,

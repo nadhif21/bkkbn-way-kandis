@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { parseStructure, type PeriodStructure } from "@/lib/periods/shared";
 import type { FieldOption, ReferenceName } from "@/lib/modules/types";
 import { UUID_PATTERN } from "@/lib/modules/definitions";
 import { publicClientKey } from "./client-key";
@@ -19,7 +21,7 @@ function unavailableMessage(error: { code?: string; message?: string } | null) {
 }
 
 export type PublicListResult =
-  | { ok: true; rows: Row[]; total: number; page: number; pageSize: number; periodYear: number | null }
+  | { ok: true; rows: Row[]; total: number; page: number; pageSize: number; periodYear: number | null; structure: PeriodStructure }
   | { ok: false; message: string };
 
 export async function listPublicRecords(
@@ -45,7 +47,7 @@ export async function listPublicRecords(
     p_client_key: await publicClientKey(),
   });
   if (error) return { ok: false, message: unavailableMessage(error) };
-  const result = data as RpcResult & { rows?: Row[]; total?: number; page?: number; page_size?: number; period_year?: number };
+  const result = data as RpcResult & { rows?: Row[]; total?: number; page?: number; page_size?: number; period_year?: number; structure?: string };
   if (!result?.ok) return { ok: false, message: result?.message ?? "Data tidak dapat dimuat." };
   return {
     ok: true,
@@ -54,6 +56,7 @@ export async function listPublicRecords(
     page: Number(result.page ?? 1),
     pageSize: Number(result.page_size ?? 25),
     periodYear: result.period_year ? Number(result.period_year) : null,
+    structure: parseStructure(result.structure),
   };
 }
 
@@ -84,6 +87,7 @@ export async function loadPublicReferences(): Promise<{
   ok: boolean;
   message?: string;
   periodYear?: number | null;
+  structure?: PeriodStructure;
   options: Record<ReferenceName, FieldOption[]>;
 }> {
   const empty: Record<ReferenceName, FieldOption[]> = {
@@ -97,11 +101,12 @@ export async function loadPublicReferences(): Promise<{
     p_client_key: await publicClientKey(),
   });
   if (error) return { ok: false, message: unavailableMessage(error), options: empty };
-  const result = data as RpcResult & Partial<Record<ReferenceName, FieldOption[]>> & { period_year?: number };
+  const result = data as RpcResult & Partial<Record<ReferenceName, FieldOption[]>> & { period_year?: number; structure?: string };
   if (!result?.ok) return { ok: false, message: result?.message, options: empty };
   return {
     ok: true,
     periodYear: result.period_year ? Number(result.period_year) : null,
+    structure: parseStructure(result.structure),
     options: {
       cadres: result.cadres ?? [],
       tpk_teams: result.tpk_teams ?? [],
@@ -111,13 +116,25 @@ export async function loadPublicReferences(): Promise<{
   };
 }
 
+export const loadActivePeriod = cache(async (): Promise<{ year: number; structure: PeriodStructure } | null> => {
+  const supabase = await createClient();
+  const info = await supabase.rpc("active_period_info");
+  if (!info.error) {
+    const value = info.data as { year?: number; structure?: string } | null;
+    return value?.year ? { year: Number(value.year), structure: parseStructure(value.structure) } : null;
+  }
+  const { data, error } = await supabase.rpc("active_period_year");
+  return error || !data ? null : { year: Number(data), structure: "legacy" };
+});
+
 export function identityValue(module: PublicModuleKey, row: Row) {
   const one = (value: unknown) => (Array.isArray(value) ? value[0] : value) as Row | null | undefined;
   switch (module) {
     case "tpk": {
       const target = String(row.target ?? "").trim();
       if (target) return target;
-      return `Tim ${String(one(row.team)?.team_number ?? "")}`;
+      const team = one(row.team);
+      return team?.label ? String(team.label) : `Tim ${String(team?.team_number ?? "")}`;
     }
     case "acceptors":
       return String(row.acceptor_name ?? "");

@@ -1,5 +1,7 @@
 import { modules } from "@/lib/modules/definitions";
 import type { ModuleDefinition, ModuleKey } from "@/lib/modules/types";
+import { periodModule } from "@/lib/periods/modules";
+import { periodTerms } from "@/lib/periods/shared";
 
 export type PublicModuleKey = Exclude<ModuleKey, "cadres" | "tpk-teams">;
 
@@ -58,6 +60,36 @@ export const publicDivisions = [
   { value: "tpk", label: "TPK - Tim Pendamping Keluarga" },
   { value: "sub", label: "SUB - Sub Tim" },
 ] as const;
+
+export function publicModuleFor(item: PublicModule, structure: unknown): PublicModule {
+  const terms = periodTerms(structure);
+  if (!terms.isNew) return item;
+  const definition = periodModule(item.definition, structure);
+  switch (item.key) {
+    case "tpk":
+      return {
+        ...item,
+        definition,
+        cardTitle: "Jumlah Pendampingan KRS Kelompok Sasaran",
+        identityHint: "Ketik sasaran yang tercatat pada data ini. Jika sasaran kosong, ketik nama Pendamping KRS.",
+      };
+    case "acceptors":
+      return { ...item, definition, cardTitle: `Data Akseptor ${terms.cadreGroup} Kelurahan Way Kandis` };
+    case "families":
+      return { ...item, definition, cardTitle: `Input Data Kerja ${terms.cadreGroup}` };
+    default:
+      return { ...item, definition };
+  }
+}
+
+export function publicDivisionsFor(structure: unknown) {
+  const terms = periodTerms(structure);
+  if (!terms.isNew) return publicDivisions;
+  return [
+    { value: "tpk", label: terms.assistance },
+    { value: "sub", label: terms.cadreGroup },
+  ];
+}
 
 export function publicListPath(key: PublicModuleKey) {
   return `/data/${key}`;

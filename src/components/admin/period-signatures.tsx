@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { saveSignature, type PersonnelKind } from "@/app/admin/(protected)/pengaturan/periode/actions";
+import { periodTerms, type PeriodStructure } from "@/lib/periods/shared";
 import { ActionMessage, ConfirmButton, card, secondaryButton, usePeriodAction } from "./period-ui";
 
 export type SignatureRow = {
@@ -68,13 +69,14 @@ function SignatureCard({ year, row }: { year: number; row: SignatureRow }) {
   );
 }
 
-export function PeriodSignatures({ year, officials, cadres }: { year: number; officials: SignatureRow[]; cadres: SignatureRow[] }) {
+export function PeriodSignatures({ year, structure, officials, cadres }: { year: number; structure?: PeriodStructure; officials: SignatureRow[]; cadres: SignatureRow[] }) {
+  const terms = periodTerms(structure);
   return (
     <div className="space-y-6">
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">PPKBD dan PLKB</h2>
+        <h2 className="text-lg font-semibold">{terms.leader} dan PLKB</h2>
         {officials.length === 0 ? (
-          <p className="text-sm text-muted-foreground">PPKBD dan PLKB belum ditetapkan pada periode ini.</p>
+          <p className="text-sm text-muted-foreground">{terms.leader} dan PLKB belum ditetapkan pada periode ini.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {officials.map((row) => <SignatureCard key={row.kind} year={year} row={row} />)}
@@ -82,7 +84,7 @@ export function PeriodSignatures({ year, officials, cadres }: { year: number; of
         )}
       </section>
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Kader Sub PPKBD</h2>
+        <h2 className="text-lg font-semibold">{terms.cadreTitle}</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {cadres.map((row) => <SignatureCard key={row.id} year={year} row={row} />)}
         </div>

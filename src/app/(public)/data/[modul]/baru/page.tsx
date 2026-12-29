@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { PublicRecordForm } from "@/components/public/public-record-form";
 import { UUID_PATTERN } from "@/lib/modules/definitions";
 import { loadPublicReferences } from "@/lib/public/data";
-import { getPublicModule, publicFields, publicListPath } from "@/lib/public/modules";
+import { getPublicModule, publicFields, publicListPath, publicModuleFor } from "@/lib/public/modules";
 import { periodModule } from "@/lib/periods/modules";
 
 export const metadata: Metadata = {
@@ -34,11 +34,12 @@ export default function Page({
 
 async function Content({ params, searchParams }: { params: Promise<{ modul: string }>; searchParams: Promise<SearchParams> }) {
   const { modul } = await params;
-  const publicModule = getPublicModule(modul);
-  if (!publicModule) notFound();
+  const base = getPublicModule(modul);
+  if (!base) notFound();
   const query = await searchParams;
   const references = await loadPublicReferences();
-  const definition = references.periodYear ? periodModule(publicModule.definition) : publicModule.definition;
+  const publicModule = publicModuleFor(base, references.structure);
+  const definition = references.periodYear ? periodModule(base.definition, references.structure) : base.definition;
   const initialValues: Record<string, string> = {};
   for (const field of definition.fields) {
     const value = query[field.name];

@@ -4,6 +4,8 @@ import { logout } from "@/app/admin/actions";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { requireAdministrator } from "@/lib/auth/administrator";
 import { LoadingStateProvider } from "@/components/ui/loading-state";
+import { loadPeriods } from "@/lib/periods/data";
+import { createClient } from "@/lib/supabase/server";
 
 export default function ProtectedAdminLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -41,7 +43,7 @@ export default function ProtectedAdminLayout({ children }: { children: React.Rea
       <div className="mx-auto grid max-w-[1280px] gap-6 px-4 py-6 sm:px-6 lg:px-8 md:grid-cols-[220px_minmax(0,1fr)] print:block print:max-w-none print:p-0">
         <aside className="rounded-xl border border-[#c0c8c3] bg-white p-3 md:sticky md:top-6 md:self-start print:hidden">
           <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-muted" />}>
-            <AdminNav />
+            <PeriodAdminNav />
           </Suspense>
         </aside>
         <main className="min-w-0">{children}</main>
@@ -49,6 +51,12 @@ export default function ProtectedAdminLayout({ children }: { children: React.Rea
     </div>
     </LoadingStateProvider>
   );
+}
+
+async function PeriodAdminNav() {
+  await requireAdministrator();
+  const periods = await loadPeriods(await createClient());
+  return <AdminNav periods={periods?.periods ?? []} />;
 }
 
 async function AdministratorName() {

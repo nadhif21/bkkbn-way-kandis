@@ -8,6 +8,7 @@ import {
   PPKBD_REASON_LABELS,
   kbSignatureName,
   ppkbdRowCells,
+  ppkbdNameRow,
   ppkbdSignatureLabel,
 } from "./kb-format";
 
@@ -31,7 +32,7 @@ export async function createPpkbdExcelReport(report: ReportDocument): Promise<Bu
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Sistem Informasi BKKBN Kelurahan Way Kandis";
   workbook.created = new Date();
-  const sheet = workbook.addWorksheet("Laporan PPKBD", {
+  const sheet = workbook.addWorksheet(`Laporan ${format.leaderLabel ?? "PPKBD"}`, {
     pageSetup: {
       orientation: "landscape",
       paperSize: 1 as ExcelJS.PaperSize,
@@ -71,7 +72,7 @@ export async function createPpkbdExcelReport(report: ReportDocument): Promise<Bu
     ["Kab/Kota", report.region.city],
     ["Kecamatan", report.region.district],
     ["Kelurahan", report.region.village],
-    ["Nama PPKBD", format.ppkbdName || report.region.village],
+    ppkbdNameRow(report),
     ["Bulan", format.monthLabel],
   ];
   region.forEach(([label, value], index) => {
@@ -139,7 +140,7 @@ export async function createPpkbdExcelReport(report: ReportDocument): Promise<Bu
   for (const slot of slots) {
     const signature = report.signatures.find((item) => item.signerType === slot.type);
     sheet.mergeCells(labelRow, slot.from, labelRow, slot.to);
-    sheet.getCell(labelRow, slot.from).value = ppkbdSignatureLabel(slot.type);
+    sheet.getCell(labelRow, slot.from).value = ppkbdSignatureLabel(slot.type, format.leaderLabel);
     sheet.getCell(labelRow, slot.from).font = { name: "Arial", size: 9 };
     sheet.getCell(labelRow, slot.from).alignment = { horizontal: "center" };
 

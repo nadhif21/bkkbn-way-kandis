@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPeriods } from "@/lib/periods/data";
+import { periodTerms, type PeriodStructure } from "@/lib/periods/shared";
 import { MONTH_NAMES, reportTypeLabel, type ReportDocument, type ReportFilters } from "./types";
 
 function tpkMonthLabel(filters: Pick<ReportFilters, "month" | "monthFrom" | "monthTo">) {
@@ -20,40 +21,42 @@ export function contentDisposition(disposition: "attachment" | "inline", fileNam
   return `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
-export function defaultArchiveTitle(
+function defaultReportTitle(
   filters: ReportFilters,
   options: {
     cadreName?: string;
     teamName?: string;
     period: string;
     ppkbdMonthLabel?: string;
+    structure?: PeriodStructure;
   },
 ) {
+  const terms = periodTerms(options.structure);
   if (filters.type === "kesertaan-kb") {
     if (!filters.cadreId) {
-      const parts = ["Laporan PPKBD"];
+      const parts = [`Laporan ${terms.leader}`];
       if (options.ppkbdMonthLabel) parts.push(options.ppkbdMonthLabel);
       parts.push(String(filters.year));
       return parts.join(" ");
     }
-    return `Laporan SUB PPKBD ${options.cadreName?.trim() || "Semua kader"}`;
+    return `Laporan ${terms.cadreGroup} ${options.cadreName?.trim() || "Semua kader"}`;
   }
 
   if (filters.type === "tpk") {
-    const parts = ["Recap Jumlah Pendampingan Kelompok Sasaran"];
+    const parts = [terms.isNew ? "Recap Jumlah Pendampingan KRS" : "Recap Jumlah Pendampingan Kelompok Sasaran"];
     const monthLabel = tpkMonthLabel(filters);
     if (monthLabel) parts.push(monthLabel);
     const teamNumber = options.teamName?.trim() ?? "";
     if (filters.teamId && teamNumber) {
-      parts.push(/^tim\b/i.test(teamNumber) ? teamNumber : `Tim ${teamNumber}`);
+      parts.push(terms.isNew || /^tim\b/i.test(teamNumber) ? teamNumber : `Tim ${teamNumber}`);
     }
     return parts.join(" ");
   }
 
-  return `${reportTypeLabel(filters.type)} - ${options.period}`;
+  return `${reportTypeLabel(filters.type, options.structure)} - ${options.period}`;
 }
 
-export async function reportFilterNames(supabase: SupabaseClient, filters: ReportFilters) {
+async function reportFilterNames(supabase: SupabaseClient, filters: ReportFilters) {
   let cadreName = "";
   let teamName = "";
   if (!filters.cadreId && !filters.teamId) return { cadreName, teamName };
@@ -78,19 +81,16 @@ export async function reportDownloadName(
   filters: ReportFilters,
   report: ReportDocument,
   extension: string,
-  requestedName?: string | null,
 ) {
-  const custom = requestedName?.trim().slice(0, 200);
-  if (custom) return safeDownloadName(custom, extension);
-
   const { cadreName, teamName } = await reportFilterNames(supabase, filters);
 
   return safeDownloadName(
-    defaultArchiveTitle(filters, {
+    defaultReportTitle(filters, {
       cadreName,
       teamName,
       period: report.period,
       ppkbdMonthLabel: report.ppkbdFormat?.monthLabel,
+      structure: report.structure,
     }),
     extension,
   );

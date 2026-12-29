@@ -45,6 +45,5 @@ Pencabutan ini tidak menghapus data.
 
 - Gunakan fitur backup proyek Supabase sesuai paket yang digunakan. Periksa jadwal dan retensi backup di dashboard Supabase.
 - Sebelum migrasi data lama, halaman **Pengaturan → Migrasi Data Lama** menyimpan salinan sumber ke bucket privat `legacy-sources` dan menyediakan berkas rekonsiliasi XLSX.
-- Arsip laporan PDF tersimpan di bucket privat `reports`.
 - Sumber lama di Google Sheets dan website lama tetap dipertahankan sampai migrasi diterima.
 - Pemulihan database dilakukan melalui backup Supabase oleh pemilik proyek. Pemulihan dapat menimpa perubahan yang dibuat setelah waktu backup.

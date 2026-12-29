@@ -3,7 +3,6 @@ const messages: Record<string, string> = {
   diubah: "Perubahan berhasil disimpan.",
   dihapus: "Data berhasil dihapus.",
   dipulihkan: "Data berhasil dipulihkan.",
-  diarsipkan: "Laporan berhasil disimpan ke arsip.",
   diunggah: "Berkas berhasil diunggah.",
 };
 

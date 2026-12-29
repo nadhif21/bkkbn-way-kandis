@@ -120,3 +120,17 @@ export function areaKey(rt: string, lk: string) {
   const l = normalizeLk(lk);
   return r || l ? `${r}|${l}` : "";
 }
+
+export function areaKeys(rt: string, lk: string) {
+  const parts = rt.split(/[/,;]/).map(normalizeRt).filter(Boolean);
+  if (parts.length === 0) {
+    const key = areaKey("", lk);
+    return key ? [key] : [];
+  }
+  return [...new Set(parts)].map((part) => areaKey(part, lk));
+}
+
+export function sharesArea(a: { rt: string; lk: string }, b: { rt: string; lk: string }) {
+  const keys = areaKeys(a.rt, a.lk);
+  return areaKeys(b.rt, b.lk).some((key) => keys.includes(key));
+}

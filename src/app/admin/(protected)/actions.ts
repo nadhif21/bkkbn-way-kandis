@@ -54,14 +54,15 @@ export async function saveRecord(
 
   const periods = await loadPeriods(auth.supabase);
   if (periods && !usesPeriod(definition.key)) {
-    return { status: "error", message: "Kader dan Tim TPK dikelola melalui Manajemen Periode." };
+    return { status: "error", message: "Personel dikelola melalui Manajemen Periode." };
   }
   const periodYear = periods ? parseYear(formData.get("period_year")) ?? periods.activeYear : null;
   if (periods && !periods.periods.some((period) => period.year === periodYear)) {
     return { status: "error", message: "Periode tidak ditemukan.", values: submittedValues(formData) };
   }
 
-  const { values, errors } = validateModuleForm(periods ? periodModule(definition) : definition, formData);
+  const structure = periods?.periods.find((period) => period.year === periodYear)?.structure;
+  const { values, errors } = validateModuleForm(periods ? periodModule(definition, structure) : definition, formData);
   if (periodYear && definition.key === "tpk" && typeof values.reporting_date === "string" && !errors.reporting_date) {
     if (Number(values.reporting_date.slice(0, 4)) !== periodYear) {
       errors.reporting_date = `Tanggal pelaporan harus berada pada periode ${periodYear}.`;
@@ -146,7 +147,7 @@ export async function deleteRecord(
   }
 
   if (!usesPeriod(definition.key) && (await loadPeriods(auth.supabase))) {
-    return { status: "error", message: "Kader dan Tim TPK dikelola melalui Manajemen Periode." };
+    return { status: "error", message: "Personel dikelola melalui Manajemen Periode." };
   }
 
   if (definition.softDelete) {

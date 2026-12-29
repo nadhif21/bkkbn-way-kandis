@@ -14,6 +14,7 @@ import { PeriodSelect } from "@/components/admin/period-filter";
 import { PeriodPersonnelPage } from "@/components/admin/period-personnel-page";
 import { cadreInfo, familyPlacement, loadPeriodContext, loadPeriods, resolvePeriod } from "@/lib/periods/data";
 import { periodModule, usesPeriod } from "@/lib/periods/modules";
+import { isNewStructure, teamLabel } from "@/lib/periods/shared";
 
 const PAGE_SIZE = 25;
 
@@ -88,7 +89,7 @@ export async function ModuleList({
       />
     );
   }
-  const definition = period ? periodModule(baseDefinition) : baseDefinition;
+  const definition = period ? periodModule(baseDefinition, period.structure) : baseDefinition;
   const listPath = basePath ?? definition.path;
 
   const q = sanitizeSearch(first(searchParams.q) ?? "");
@@ -109,8 +110,17 @@ export async function ModuleList({
   if (q) {
     const columns = definition.fields.filter((field) => field.searchable).map((field) => field.name);
     if (familyView) columns.push("area_label", "cadre_name");
-    if (columns.length > 0) {
-      query = query.or(columns.map((column) => `${column}.ilike.%${q}%`).join(","));
+    const conditions = columns.map((column) => `${column}.ilike.%${q}%`);
+    if (period && definition.key === "tpk" && isNewStructure(period.structure)) {
+      const { data: matches } = await supabase
+        .from("period_teams")
+        .select("team_id")
+        .eq("period_year", period.year)
+        .ilike("team_number", `%${q}%`);
+      if (matches && matches.length > 0) conditions.push(`team_id.in.(${matches.map((item) => item.team_id).join(",")})`);
+    }
+    if (conditions.length > 0) {
+      query = query.or(conditions.join(","));
     }
   }
 
@@ -148,7 +158,7 @@ export async function ModuleList({
         row.cadre = cadreInfo(context, row.cadre_id);
         if (definition.key === "tpk") {
           const team = context.teamById.get(String(row.team_id));
-          if (team) row.team = { team_number: team.team_number };
+          if (team) row.team = { team_number: team.team_number, label: teamLabel(context.structure, team.team_number) };
         }
       }
     }

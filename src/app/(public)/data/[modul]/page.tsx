@@ -4,14 +4,21 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PublicRecordList } from "@/components/public/public-record-list";
 import type { ListSearchParams } from "@/components/admin/module-list";
-import { getPublicModule } from "@/lib/public/modules";
+import { getPublicModule, publicModuleFor } from "@/lib/public/modules";
+import { loadActivePeriod } from "@/lib/public/data";
 import { PageSkeleton } from "@/components/ui/loading-skeleton";
 
 export async function generateMetadata({ params }: { params: Promise<{ modul: string }> }): Promise<Metadata> {
   const { modul } = await params;
+  const titles: Record<string, string> = {
+    tpk: "Pendampingan Kelompok Sasaran",
+    acceptors: "Data Akseptor KB",
+    families: "Data Kerja",
+    kb: "Input KESERTAAN KB/BULAN",
+  };
   const publicModule = getPublicModule(modul);
   return {
-    title: publicModule ? `${publicModule.cardTitle} | BKKBN Way Kandis` : "Data | BKKBN Way Kandis",
+    title: publicModule ? `${titles[publicModule.key]} | BKKBN Way Kandis` : "Data | BKKBN Way Kandis",
     robots: { index: false, follow: false },
   };
 }
@@ -40,8 +47,9 @@ async function Content({
   searchParams: Promise<ListSearchParams>;
 }) {
   const { modul } = await params;
-  const publicModule = getPublicModule(modul);
-  if (!publicModule) notFound();
+  const base = getPublicModule(modul);
+  if (!base) notFound();
+  const publicModule = publicModuleFor(base, (await loadActivePeriod())?.structure);
   return (
     <>
       <div className="mb-6">
@@ -52,7 +60,7 @@ async function Content({
         <h1 className="mt-2 font-heading text-2xl font-bold tracking-tight text-slate-900 sm:text-[32px] sm:leading-10">{publicModule.cardTitle}</h1>
         <p className="mt-1 text-sm text-slate-600">{publicModule.definition.description}</p>
       </div>
-      <PublicRecordList publicModule={publicModule} searchParams={await searchParams} />
+      <PublicRecordList publicModule={base} searchParams={await searchParams} />
     </>
   );
 }

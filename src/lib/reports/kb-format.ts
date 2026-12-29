@@ -29,6 +29,7 @@ export function kbRowCells(row: KbFormatRow): string[] {
 
 export function kbSignatureLabel(type: string, position: string) {
   if (type === "plkb") return "Mengetahui PLKB";
+  if (position === "Kader KB dan Dalduk") return "Tanda Tangan Kader KB dan Dalduk";
   return position && position !== "Kader Sub PPKBD" ? position : "Tanda Tangan Kader Sub PPKBD";
 }
 
@@ -67,8 +68,17 @@ export function ppkbdRowCells(row: NonNullable<ReportDocument["ppkbdFormat"]>["r
   ];
 }
 
-export function ppkbdSignatureLabel(type: string) {
-  return type === "plkb" ? "Mengetahui PLKB" : "Tanda Tangan PPKBD";
+export function ppkbdSignatureLabel(type: string, leader = "PPKBD") {
+  return type === "plkb" ? "Mengetahui PLKB" : `Tanda Tangan ${leader}`;
+}
+
+export function ppkbdNameRow(report: ReportDocument): [string, string] {
+  const format = report.ppkbdFormat;
+  if (format?.leaderLabel) {
+    const signer = report.signatures.find((item) => item.signerType === "kader_sub_ppkbd")?.name ?? "";
+    return [`Nama ${format.leaderLabel}`, signer];
+  }
+  return ["Nama PPKBD", format?.ppkbdName || report.region.village];
 }
 
 export const KB_REGION_LABELS = [

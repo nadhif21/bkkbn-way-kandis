@@ -1,3 +1,5 @@
+import { periodTerms, type PeriodStructure } from "@/lib/periods/shared";
+
 export const REPORT_TYPES = [
   { value: "kesertaan-kb", label: "Kesertaan KB" },
   { value: "tpk", label: "TPK" },
@@ -29,7 +31,8 @@ export const REPORT_FILTER_FIELDS: Record<ReportType, ReportFilterField[]> = {
   "data-kerja": ["year", "month", "cadre"],
 };
 
-export function reportUsesFilter(type: ReportType, field: ReportFilterField) {
+export function reportUsesFilter(type: ReportType, field: ReportFilterField, structure?: unknown) {
+  if (type === "tpk" && field === "cadre" && periodTerms(structure).isNew) return false;
   return REPORT_FILTER_FIELDS[type].includes(field);
 }
 
@@ -88,11 +91,13 @@ export type PpkbdFormat = {
   month: number | null;
   monthLabel: string;
   ppkbdName: string;
+  leaderLabel?: string;
   rows: PpkbdFormatRow[];
 };
 
 export type ReportDocument = {
   type: ReportType;
+  structure?: PeriodStructure;
   kbFormat?: KbFormat;
   ppkbdFormat?: PpkbdFormat;
   title: string;
@@ -120,7 +125,10 @@ export type SignatureInfo = {
   image?: { bytes: Uint8Array; format: "png" | "jpg" };
 };
 
-export function reportTypeLabel(type: string) {
+export function reportTypeLabel(type: string, structure?: unknown) {
+  const terms = periodTerms(structure);
+  if (terms.isNew && type === "tpk") return terms.assistance;
+  if (terms.isNew && type === "data-kerja") return `Data Kerja ${terms.cadreGroup}`;
   return REPORT_TYPES.find((item) => item.value === type)?.label ?? type;
 }
 

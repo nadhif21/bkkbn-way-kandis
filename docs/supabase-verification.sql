@@ -44,10 +44,10 @@ FROM pg_policies
 WHERE schemaname IN ('public', 'storage')
 ORDER BY schemaname, tablename, policyname;
 
--- 6. Bucket Storage. Ketiga bucket harus memiliki public = false.
+-- 6. Bucket Storage. Kedua bucket harus memiliki public = false.
 SELECT id, public, file_size_limit, allowed_mime_types
 FROM storage.buckets
-WHERE id IN ('signatures', 'reports', 'legacy-sources')
+WHERE id IN ('signatures', 'legacy-sources')
 ORDER BY id;
 
 -- 7. Profil administrator. Diharapkan tepat satu baris setelah akun dibuat.
@@ -65,7 +65,6 @@ UNION ALL SELECT 'child_growth_records', count(*) FROM public.child_growth_recor
 UNION ALL SELECT 'pregnancy_records', count(*) FROM public.pregnancy_records
 UNION ALL SELECT 'pregnancy_checkups', count(*) FROM public.pregnancy_checkups
 UNION ALL SELECT 'signature_settings', count(*) FROM public.signature_settings
-UNION ALL SELECT 'report_archives', count(*) FROM public.report_archives
 ORDER BY 1;
 
 -- 9. Hak eksekusi fungsi akses publik.

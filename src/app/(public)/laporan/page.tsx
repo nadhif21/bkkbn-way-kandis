@@ -100,7 +100,7 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParams> }
         cadres={references.options.cadres}
         teams={references.options.tpk_teams}
         signers={signers}
-        periods={references.periodYear ? [{ year: references.periodYear, is_active: true }] : undefined}
+        periods={references.periodYear ? [{ year: references.periodYear, is_active: true, structure: references.structure }] : undefined}
         values={{
           jenis: value(params, "jenis"),
           tahun: references.periodYear ? String(references.periodYear) : value(params, "tahun"),

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/modules/references";
-import { loadAreas } from "./data";
-import type { OfficialRole, PeriodCadre, PeriodOfficial, PeriodTeam } from "./shared";
+import { loadAreas, loadPeriods } from "./data";
+import { assignedAreaIds, parseStructure, summarizeAreas, type OfficialRole, type PeriodCadre, type PeriodOfficial, type PeriodStructure, type PeriodTeam } from "./shared";
 
 export type CadreDraft = {
   cadre_id?: string;
@@ -17,6 +17,8 @@ export type TeamDraft = {
   team_id?: string;
   team_number: string;
   description: string;
+  rt: string;
+  lk: string;
 };
 
 export type OfficialDraft = {
@@ -27,6 +29,7 @@ export type OfficialDraft = {
 };
 
 export type PeriodDraft = {
+  structure?: PeriodStructure;
   cadres: CadreDraft[];
   teams: TeamDraft[];
   ppkbd: OfficialDraft | null;
@@ -35,13 +38,16 @@ export type PeriodDraft = {
 
 export type PersonnelCatalog = {
   byYear: Record<number, PeriodDraft>;
+  structures: Record<number, PeriodStructure>;
+  structureSupported: boolean;
   cadres: (CadreDraft & { cadre_id: string; lastYear: number | null })[];
-  teams: (TeamDraft & { team_id: string; lastYear: number | null })[];
+  teams: (TeamDraft & { team_id: string; lastYear: number | null; structure: PeriodStructure })[];
   officials: (OfficialDraft & { official_id: string; role: OfficialRole | null; lastYear: number | null })[];
 };
 
 export async function loadPersonnelCatalog(supabase: SupabaseClient): Promise<PersonnelCatalog> {
-  const [areas, periodCadres, periodTeams, periodOfficials, cadres, teams, officials] = await Promise.all([
+  const [periodList, areas, periodCadres, periodTeams, periodOfficials, cadres, teams, officials] = await Promise.all([
+    loadPeriods(supabase),
     loadAreas(supabase),
     fetchAllRows<PeriodCadre>((from, to) => supabase.from("period_cadres").select("*").order("period_year", { ascending: false }).order("id").range(from, to)),
     fetchAllRows<PeriodTeam>((from, to) => supabase.from("period_teams").select("*").order("period_year", { ascending: false }).order("id").range(from, to)),
@@ -58,26 +64,34 @@ export async function loadPersonnelCatalog(supabase: SupabaseClient): Promise<Pe
   if (failure) throw failure;
 
   const areaById = new Map(areas.map((area) => [area.id, area]));
+  const structures: Record<number, PeriodStructure> = {};
+  for (const period of periodList?.periods ?? []) structures[period.year] = parseStructure(period.structure);
+  const structureSupported = Boolean(periodList?.periods.some((period) => period.structure));
   const byYear: Record<number, PeriodDraft> = {};
   const draftFor = (year: number) => (byYear[year] ??= { cadres: [], teams: [], ppkbd: null, plkb: null });
 
   const cadreDraft = (row: PeriodCadre): CadreDraft & { cadre_id: string } => {
-    const area = row.area_id ? areaById.get(row.area_id) : undefined;
+    const area = summarizeAreas(assignedAreaIds(row), areaById);
     return {
       cadre_id: row.cadre_id,
       name: row.name,
       phone: row.phone ?? "",
       address: row.address ?? "",
       cadre_type: row.cadre_type ?? "",
-      rt: area?.rt_number ?? "",
-      lk: area?.environment ?? "",
+      rt: area.rt_number,
+      lk: area.environment,
     };
   };
-  const teamDraft = (row: PeriodTeam): TeamDraft & { team_id: string } => ({
-    team_id: row.team_id,
-    team_number: row.team_number,
-    description: row.description ?? "",
-  });
+  const teamDraft = (row: PeriodTeam): TeamDraft & { team_id: string } => {
+    const area = summarizeAreas(row.area_ids ?? [], areaById);
+    return {
+      team_id: row.team_id,
+      team_number: row.team_number,
+      description: row.description ?? "",
+      rt: area.rt_number,
+      lk: area.environment,
+    };
+  };
   const officialDraft = (row: PeriodOfficial): OfficialDraft & { official_id: string } => ({
     official_id: row.official_id,
     name: row.name,
@@ -107,6 +121,8 @@ export async function loadPersonnelCatalog(supabase: SupabaseClient): Promise<Pe
 
   return {
     byYear,
+    structures,
+    structureSupported,
     cadres: cadres.rows
       .map((row) => {
         const latest = latestCadre.get(row.id);
@@ -126,8 +142,16 @@ export async function loadPersonnelCatalog(supabase: SupabaseClient): Promise<Pe
     teams: teams.rows
       .map((row) => {
         const latest = latestTeam.get(row.id);
-        if (latest) return { ...teamDraft(latest), lastYear: latest.period_year };
-        return { team_id: row.id, team_number: row.team_number, description: row.description ?? "", lastYear: null };
+        if (latest) return { ...teamDraft(latest), lastYear: latest.period_year, structure: parseStructure(structures[latest.period_year]) };
+        return {
+          team_id: row.id,
+          team_number: row.team_number,
+          description: row.description ?? "",
+          rt: "",
+          lk: "",
+          lastYear: null,
+          structure: parseStructure(/^(tim\s*)?\d+$/i.test(row.team_number.trim()) ? "legacy" : "pendamping"),
+        };
       })
       .sort((a, b) => a.team_number.localeCompare(b.team_number, "id", { numeric: true })),
     officials: officials.rows

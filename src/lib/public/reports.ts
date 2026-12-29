@@ -1,5 +1,5 @@
 import { buildReport, parseReportFilters } from "@/lib/reports/data";
-import type { ReportDocument, ReportFilters } from "@/lib/reports/types";
+import { reportUsesFilter, type ReportDocument, type ReportFilters } from "@/lib/reports/types";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicReportClient } from "./report-client";
 
@@ -29,6 +29,7 @@ export async function loadPublicReport(
 
   try {
     const report = await buildReport(source.client, filters);
+    if (!reportUsesFilter(filters.type, "cadre", report.structure)) filters.cadreId = null;
     return { ok: true, report, filters };
   } catch {
     return { ok: false, message: "Laporan tidak dapat dibuat. Silakan coba lagi.", status: 500 };

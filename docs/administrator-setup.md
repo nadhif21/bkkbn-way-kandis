@@ -16,6 +16,8 @@ Jalankan isi berkas berikut secara berurutan di Supabase SQL Editor:
 8. `supabase/migrations/202612220008_remove_activity_logs.sql`
 9. `supabase/migrations/202612280009_period_management.sql`
 10. `supabase/migrations/202612280010_remove_period_lock_and_delete_period.sql`
+11. `supabase/migrations/202612280011_remove_report_archives.sql`
+12. `supabase/migrations/202612280012_period_structure.sql`
 
 Setelah itu jalankan `docs/supabase-verification.sql` untuk memeriksa tabel, constraint, privilege, policy, bucket, dan jumlah data.
 
@@ -39,7 +41,7 @@ Ketentuan login PIN:
 - Sesi PIN berlaku 12 jam dan disimpan dalam cookie HttpOnly.
 - Setelah 5 kali PIN salah, login PIN dikunci selama 15 menit.
 - Pengubahan PIN mengeluarkan sesi PIN pada perangkat lain.
-- Profil pada `public.profiles` bersifat opsional. Jika profil tersedia, nama dan identitasnya digunakan pada tampilan administrator dan arsip laporan.
+- Profil pada `public.profiles` bersifat opsional. Jika profil tersedia, nama dan identitasnya digunakan pada tampilan administrator.
 
 ## 4. Masuk ke aplikasi
 

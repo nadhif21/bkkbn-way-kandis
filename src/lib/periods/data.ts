@@ -2,6 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/modules/references";
 import {
   areaLabel,
+  assignedAreaIds,
+  parseStructure,
+  summarizeAreas,
+  teamLabel,
+  type PeriodStructure,
   compareAreas,
   parseYear,
   type Area,
@@ -16,10 +21,15 @@ export type PeriodList = { periods: Period[]; activeYear: number };
 export async function loadPeriods(supabase: SupabaseClient): Promise<PeriodList | null> {
   const { data, error } = await supabase
     .from("periods")
-    .select("year, is_active, source_year")
+    .select("*")
     .order("year", { ascending: false });
   if (error || !data || data.length === 0) return null;
-  const periods = (data as Period[]).map((period) => ({ ...period, year: Number(period.year) }));
+  const periods = (data as Period[]).map((period) => ({
+    year: Number(period.year),
+    is_active: period.is_active,
+    source_year: period.source_year ?? null,
+    ...(period.structure ? { structure: parseStructure(period.structure) } : {}),
+  }));
   const active = periods.find((period) => period.is_active) ?? periods[0];
   return { periods, activeYear: active.year };
 }
@@ -31,6 +41,7 @@ export function resolvePeriod(list: PeriodList, requested: unknown) {
 
 export type PeriodContext = {
   year: number;
+  structure: PeriodStructure;
   areas: Area[];
   areaById: Map<string, Area>;
   cadres: PeriodCadre[];
@@ -47,11 +58,12 @@ export async function loadAreas(supabase: SupabaseClient): Promise<Area[]> {
 }
 
 export async function loadPeriodContext(supabase: SupabaseClient, year: number): Promise<PeriodContext> {
-  const [areas, cadresResult, teamsResult, officialsResult] = await Promise.all([
+  const [areas, cadresResult, teamsResult, officialsResult, periodResult] = await Promise.all([
     loadAreas(supabase),
     supabase.from("period_cadres").select("*").eq("period_year", year),
     supabase.from("period_teams").select("*").eq("period_year", year),
     supabase.from("period_officials").select("*").eq("period_year", year),
+    supabase.from("periods").select("*").eq("year", year).maybeSingle(),
   ]);
   const failure = cadresResult.error ?? teamsResult.error ?? officialsResult.error;
   if (failure) throw failure;
@@ -61,11 +73,12 @@ export async function loadPeriodContext(supabase: SupabaseClient, year: number):
   );
   return {
     year,
+    structure: parseStructure(periodResult.data?.structure),
     areas,
     areaById: new Map(areas.map((area) => [area.id, area])),
     cadres,
     cadreById: new Map(cadres.map((cadre) => [cadre.cadre_id, cadre])),
-    cadreByArea: new Map(cadres.filter((cadre) => cadre.area_id).map((cadre) => [cadre.area_id!, cadre])),
+    cadreByArea: new Map(cadres.flatMap((cadre) => assignedAreaIds(cadre).map((id) => [id, cadre] as const))),
     teams,
     teamById: new Map(teams.map((team) => [team.team_id, team])),
     officials: (officialsResult.data ?? []) as PeriodOfficial[],
@@ -89,11 +102,11 @@ export function cadreInfo(context: PeriodContext, cadreId: unknown) {
   if (!cadreId) return null;
   const cadre = context.cadreById.get(String(cadreId));
   if (!cadre) return null;
-  const area = cadre.area_id ? context.areaById.get(cadre.area_id) : undefined;
+  const area = summarizeAreas(assignedAreaIds(cadre), context.areaById);
   return {
     name: cadre.name,
-    rt_number: area?.rt_number ?? "",
-    environment: area?.environment ?? "",
+    rt_number: area.rt_number,
+    environment: area.environment,
   };
 }
 
@@ -115,7 +128,11 @@ export function cadreOptions(context: PeriodContext) {
 }
 
 export function teamOptions(context: PeriodContext) {
-  return context.teams.map((team) => ({ value: team.team_id, label: `Tim ${team.team_number}` }));
+  return context.teams.map((team) => {
+    const label = teamLabel(context.structure, team.team_number);
+    const area = summarizeAreas(team.area_ids ?? [], context.areaById).label;
+    return { value: team.team_id, label: area ? `${label} · ${area}` : label };
+  });
 }
 
 export function areaOptions(context: PeriodContext) {

@@ -9,6 +9,7 @@ import { KB_CODE_NAMES, MONTHS, REASONS_NOT_KB, modules } from "@/lib/modules/de
 import { createClient } from "@/lib/supabase/server";
 import { describeDatabaseError } from "@/lib/supabase/errors";
 import { loadPeriods, resolvePeriod } from "@/lib/periods/data";
+import { periodTerms, teamLabel } from "@/lib/periods/shared";
 import { RealtimeFilterForm } from "@/components/ui/realtime-filter-form";
 import { LoadingRegion } from "@/components/ui/loading-state";
 
@@ -93,15 +94,12 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
   const supabase = await createClient();
   const periods = await loadPeriods(supabase);
   const REPORT_YEAR = periods ? resolvePeriod(periods, params.tahun).year : 2026;
+  const structure = periods ? resolvePeriod(periods, params.tahun).structure : undefined;
+  const terms = periodTerms(structure);
   const byPeriod = periods ? { column: "period_year", year: REPORT_YEAR } : undefined;
   const link = (path: string) => (periods ? `${path}?tahun=${REPORT_YEAR}` : path);
 
-  let archiveQuery = supabase
-    .from("report_archives")
-    .select("id, title, report_type, report_year, generated_at", { count: "exact" });
-  if (periods) archiveQuery = archiveQuery.eq("report_year", REPORT_YEAR);
-
-  const [families, kb, acceptors, tpk, cadres, teams, archives] = await Promise.all([
+  const [families, kb, acceptors, tpk, cadres, teams] = await Promise.all([
     periods
       ? fetchAll(supabase, "period_family_view", "id, cadre_id, is_pus, cadre_name", byPeriod)
       : fetchAll(supabase, "sub_family_records", "id, cadre_id, is_pus, cadres(name)"),
@@ -124,7 +122,6 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
     periods
       ? fetchAll(supabase, "period_teams", "id, team_id, team_number", byPeriod)
       : fetchAll(supabase, "tpk_teams", "id, team_number, is_active"),
-    archiveQuery.order("generated_at", { ascending: false }).limit(5),
   ]);
 
   if (periods) {
@@ -135,7 +132,7 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
     for (const row of tpk.rows) row.tpk_teams = { team_number: teamNumbers.get(String(row.team_id)) };
   }
 
-  const errors = [families.error, kb.error, acceptors.error, tpk.error, cadres.error, teams.error, archives.error].filter(Boolean);
+  const errors = [families.error, kb.error, acceptors.error, tpk.error, cadres.error, teams.error].filter(Boolean);
   const firstError = errors[0];
 
   const activeCadres = cadres.rows.filter((row) => row.is_active && !row.deleted_at);
@@ -221,7 +218,7 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
     const team = relation(row.tpk_teams);
     const key = String(row.team_id);
     const current = teamStats.get(key) ?? {
-      name: team?.team_number ? `Tim ${text(team.team_number)}` : "Tanpa tim",
+      name: team?.team_number ? teamLabel(structure, text(team.team_number)) : terms.isNew ? "Tanpa pendamping" : "Tanpa tim",
       records: 0,
       target: 0,
       assisted: 0,
@@ -241,9 +238,9 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
     { label: "Keluarga / PUS", value: families.rows.length, detail: `${format(pusCount)} tercatat sebagai PUS`, href: modules.families.path, icon: "family_restroom", tone: "bg-[#eff5ef] text-[#134235]" },
     { label: "Kesertaan KB", value: participated.length, detail: `${participation.toLocaleString("id-ID")}% dari ${format(kbRows.length)} catatan tahun ${REPORT_YEAR}`, href: modules.kb.path, icon: "favorite", tone: "bg-[#d7f8e7] text-[#006c48]" },
     { label: "Belum tercatat ber-KB", value: withoutKb, detail: `Catatan ${REPORT_YEAR} tanpa kode KB bulanan`, href: modules.kb.path, icon: "pending_actions", tone: "bg-[#ffdbca] text-[#9b4500]" },
-    { label: "Akseptor KB", value: acceptors.rows.length, detail: "Data akseptor Sub PPKBD", href: modules.acceptors.path, icon: "health_and_safety", tone: "bg-[#fe997a]/35 text-[#772f18]" },
-    { label: "Pendampingan TPK", value: tpk.rows.length, detail: `${format(tpkTotals.assisted)} sasaran mendapat pendampingan`, href: modules.tpk.path, icon: "volunteer_activism", tone: "bg-[#9acced]/35 text-[#003f5a]" },
-    { label: "Kader aktif", value: activeCadres.length, detail: `${format(teams.rows.filter((row) => row.is_active).length)} tim TPK aktif`, href: modules.cadres.path, icon: "badge", tone: "bg-[#dce4df] text-[#134235]" },
+    { label: "Akseptor KB", value: acceptors.rows.length, detail: `Data akseptor ${terms.cadreField}`, href: modules.acceptors.path, icon: "health_and_safety", tone: "bg-[#fe997a]/35 text-[#772f18]" },
+    { label: terms.assistanceTitle, value: tpk.rows.length, detail: `${format(tpkTotals.assisted)} sasaran mendapat pendampingan`, href: modules.tpk.path, icon: "volunteer_activism", tone: "bg-[#9acced]/35 text-[#003f5a]" },
+    { label: terms.isNew ? "Kader KB dan Dalduk" : "Kader aktif", value: activeCadres.length, detail: `${format(teams.rows.filter((row) => row.is_active).length)} ${terms.isNew ? "pendamping KRS" : "tim TPK"} aktif`, href: modules.cadres.path, icon: "badge", tone: "bg-[#dce4df] text-[#134235]" },
   ];
 
   return (
@@ -261,7 +258,7 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
             </p>
             <h1 className="mt-3 font-heading text-[28px] leading-9 font-bold tracking-[-0.25px] sm:text-[32px] sm:leading-10">Dashboard</h1>
             <p className="mt-2 max-w-2xl text-sm leading-5 text-[#dce4df]">
-              Gambaran keluarga, kesertaan KB bulanan, akseptor, dan pendampingan TPK di Kelurahan Way Kandis.
+              Gambaran keluarga, kesertaan KB bulanan, akseptor, dan pendampingan {terms.isNew ? "KRS" : "TPK"} di Kelurahan Way Kandis.
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -453,7 +450,7 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
         <article className="rounded-xl border border-[#c0c8c3] bg-white">
           <div className="flex items-center justify-between gap-3 border-b border-[#c0c8c3] px-5 py-4">
             <div>
-              <h2 className="font-heading text-xl font-semibold">Data per Kader</h2>
+              <h2 className="font-heading text-xl font-semibold">Data per {terms.cadre}</h2>
               <p className="mt-1 text-sm text-[#404945]">Jumlah keluarga dan keluarga yang tercatat ber-KB.</p>
             </div>
             <Link href={link("/admin/master/kader")} className="text-sm font-semibold text-[#134235] hover:underline">Kelola kader</Link>
@@ -462,7 +459,7 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-[#eff5ef] text-xs uppercase tracking-wide text-[#404945]">
                 <tr>
-                  <th className="px-5 py-2 font-medium">Kader</th>
+                  <th className="px-5 py-2 font-medium">{terms.cadre}</th>
                   <th className="px-3 py-2 text-right font-medium">Keluarga</th>
                   <th className="px-3 py-2 text-right font-medium">Ber-KB</th>
                   <th className="w-36 px-5 py-2 font-medium">Cakupan</th>
@@ -492,10 +489,9 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
           </div>
         </article>
 
-        <div className="space-y-6">
           <article className="rounded-xl border border-[#c0c8c3] bg-white p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-heading text-xl font-semibold">Pendampingan TPK</h2>
+              <h2 className="font-heading text-xl font-semibold">{terms.assistanceTitle}</h2>
               <Link href={link("/admin/tpk")} className="text-sm font-semibold text-[#003f5a] hover:underline">Lihat data</Link>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2">
@@ -521,32 +517,6 @@ async function DashboardContent({ searchParams }: { searchParams: SearchParams }
               ))}
             </ul>
           </article>
-
-          <article className="rounded-xl border border-[#c0c8c3] bg-white">
-            <div className="flex items-center justify-between gap-3 border-b border-[#c0c8c3] px-5 py-4">
-              <div>
-                <h2 className="font-heading text-xl font-semibold">Arsip Laporan</h2>
-                <p className="mt-1 text-sm text-[#404945]">{format(archives.count ?? 0)} arsip tersimpan</p>
-              </div>
-              <Link href="/admin/arsip-laporan" className="text-sm font-semibold text-[#003f5a] hover:underline">Lihat semua</Link>
-            </div>
-            {archives.data && archives.data.length > 0 ? (
-              <ul className="divide-y divide-[#e9f0e9]">
-                {archives.data.map((item) => (
-                  <li key={item.id} className="flex items-center gap-3 px-5 py-3 text-sm">
-                    <span className="material-symbols-outlined text-[#003f5a]" aria-hidden="true">picture_as_pdf</span>
-                    <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                    <time className="font-mono text-xs text-[#404945]" dateTime={item.generated_at}>
-                      {new Date(item.generated_at).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" })}
-                    </time>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="px-5 py-6 text-sm text-[#404945]">Belum ada arsip laporan.</p>
-            )}
-          </article>
-        </div>
       </section>
       </div>
       </LoadingRegion>

@@ -8,6 +8,7 @@ import {
   PPKBD_REASON_LABELS,
   kbSignatureName,
   ppkbdRowCells,
+  ppkbdNameRow,
   ppkbdSignatureLabel,
 } from "./kb-format";
 
@@ -188,13 +189,13 @@ export async function createPpkbdPdfReport(report: ReportDocument): Promise<Uint
     ["Kab/Kota", report.region.city],
     ["Kecamatan", report.region.district],
     ["Kelurahan", report.region.village],
-    ["Nama PPKBD", format.ppkbdName || report.region.village],
+    ppkbdNameRow(report),
     ["Bulan", format.monthLabel],
   ];
   region.forEach(([label, value], index) => {
     const top = 108 + index * 11;
     drawText(page, font, label, 52, top, { size: 8 });
-    drawText(page, font, value ? `: ${value}` : ":", 116, top, { size: 8 });
+    drawText(page, font, value ? `: ${value}` : ":", format.leaderLabel ? 126 : 116, top, { size: 8 });
   });
 
   let y = drawHeader(page, bold);
@@ -216,7 +217,7 @@ export async function createPpkbdPdfReport(report: ReportDocument): Promise<Uint
       name: "",
       position: "",
     };
-    drawText(page, font, ppkbdSignatureLabel(slot.type), slot.center, signatureTop, { size: 8, align: "center" });
+    drawText(page, font, ppkbdSignatureLabel(slot.type, format.leaderLabel), slot.center, signatureTop, { size: 8, align: "center" });
     const image = await embedSignature(doc, signature);
     if (image) {
       const width = slot.type === "plkb" ? 50 : 92;

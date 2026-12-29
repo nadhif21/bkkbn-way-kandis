@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const report = await buildReport(supabase, filters);
-    const name = await reportDownloadName(supabase, filters, report, format, params.get("nama"));
+    const name = await reportDownloadName(supabase, filters, report, format);
     const body =
       format === "xlsx"
         ? new Uint8Array(await createExcelReport(report))

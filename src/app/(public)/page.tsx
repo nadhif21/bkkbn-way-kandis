@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { loadActivePeriod } from "@/lib/public/data";
+import { isNewStructure } from "@/lib/periods/shared";
 import { DivisionCards } from "@/components/public/division-cards";
-import { publicDivisions, publicModules } from "@/lib/public/modules";
+import { publicDivisionsFor, publicModuleFor, publicModules } from "@/lib/public/modules";
 
 export const metadata: Metadata = {
   title: "BKKBN Kelurahan Way Kandis",
@@ -15,36 +16,57 @@ const cardDescriptions: Partial<Record<(typeof cardOrder)[number], string>> = {
   tpk: "Pencatatan pendampingan kelompok sasaran berdasarkan tim dan periode, meliputi jumlah sasaran, jumlah berisiko stunting, dan jumlah yang mendapat pendampingan.",
 };
 
-async function ActivePeriod() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("active_period_year");
-  if (error || !data) return null;
+function ActivePeriod({ year }: { year: number | undefined }) {
+  if (!year) return null;
   return (
     <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#dce4df] px-3 py-1 text-sm font-semibold text-[#134235]">
       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
-      Periode {String(data)}
+      Periode {year}
     </p>
   );
 }
 
 export default function Home() {
+  return (
+    <main className="flex-1 bg-[#f4fbf5]">
+      <section className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+        <Suspense fallback={<HomeSkeleton />}>
+          <HomeContent />
+        </Suspense>
+      </section>
+    </main>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="grid gap-6 lg:grid-cols-12" role="status" aria-label="Memuat beranda">
+      <div className="h-[420px] animate-pulse rounded-xl bg-[#e9f0e9] lg:col-span-5" />
+      <div className="h-[420px] animate-pulse rounded-xl bg-[#e9f0e9] lg:col-span-7" />
+    </div>
+  );
+}
+
+async function HomeContent() {
+  const active = await loadActivePeriod();
+  const structure = active?.structure;
   const cards = cardOrder.map((key) => {
-    const item = publicModules[key];
+    const item = publicModuleFor(publicModules[key], structure);
     return {
       key,
       title: item.cardTitle,
       division: item.division,
       inputHref: key === "kb" ? "/data/kb" : `/data/${key}/baru`,
       viewHref: key === "kb" ? undefined : `/data/${key}`,
-      description: cardDescriptions[key],
+      description: key === "tpk" && isNewStructure(structure)
+        ? "Pencatatan pendampingan kelompok sasaran oleh Pendamping KRS, meliputi jumlah sasaran, jumlah berisiko stunting, dan jumlah yang mendapat pendampingan."
+        : cardDescriptions[key],
     };
   });
 
   return (
-    <main className="flex-1 bg-[#f4fbf5]">
-      <section className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <DivisionCards
-          divisions={publicDivisions}
+          divisions={publicDivisionsFor(structure)}
           cards={cards}
           welcome={
             <div className="rounded-xl border border-[#c0c8c3] bg-white p-6 sm:p-8">
@@ -58,9 +80,7 @@ export default function Home() {
               <p className="mt-3 text-base leading-6 text-[#404945]">
                 Sistem Informasi BKKBN Kelurahan Way Kandis untuk pendataan keluarga, pasangan usia subur, dan kesertaan KB bulanan.
               </p>
-              <Suspense fallback={<div className="mt-4 h-7 w-32 animate-pulse rounded-full bg-[#dce4df]" aria-hidden="true" />}>
-                <ActivePeriod />
-              </Suspense>
+              <ActivePeriod year={active?.year} />
               <div className="mt-6 flex items-start gap-2 rounded-lg bg-[#eff5ef] px-3 py-3 text-xs leading-5 text-[#404945]">
                 <span className="material-symbols-outlined text-[18px] text-[#003f5a]" aria-hidden="true">shield</span>
                 <p>Halaman pendataan menampilkan data individu, termasuk NIK dan nomor HP.</p>
@@ -68,7 +88,5 @@ export default function Home() {
             </div>
           }
         />
-      </section>
-    </main>
   );
 }

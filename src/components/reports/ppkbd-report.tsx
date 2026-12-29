@@ -4,6 +4,7 @@ import {
   PPKBD_METHOD_LABELS,
   PPKBD_REASON_LABELS,
   ppkbdRowCells,
+  ppkbdNameRow,
   ppkbdSignatureLabel,
   kbSignatureName,
 } from "@/lib/reports/kb-format";
@@ -26,7 +27,7 @@ export function PpkbdReport({ report }: { report: ReportDocument }) {
     ["Kab/Kota", report.region.city],
     ["Kecamatan", report.region.district],
     ["Kelurahan", report.region.village],
-    ["Nama PPKBD", format.ppkbdName || report.region.village],
+    ppkbdNameRow(report),
     ["Bulan", format.monthLabel],
   ];
 
@@ -45,7 +46,7 @@ export function PpkbdReport({ report }: { report: ReportDocument }) {
           <h2 className="pt-3 text-center text-[20px] font-bold leading-none">{report.title}</h2>
         </div>
 
-        <div className="mb-3 grid grid-cols-[72px_1fr] pl-0.5">
+        <div className={`mb-3 grid pl-0.5 ${format.leaderLabel ? "grid-cols-[84px_1fr]" : "grid-cols-[72px_1fr]"}`}>
           {region.map(([label, value]) => (
             <div key={label} className="contents">
               <span>{label}</span>
@@ -111,7 +112,7 @@ export function PpkbdReport({ report }: { report: ReportDocument }) {
               : null;
             return (
               <div key={type} className="text-center">
-                <p>{ppkbdSignatureLabel(type)}</p>
+                <p>{ppkbdSignatureLabel(type, format.leaderLabel)}</p>
                 <div className="relative h-12">
                   {source ? (
                     // eslint-disable-next-line @next/next/no-img-element

@@ -1,20 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { parseYear, periodTerms, type Period, type PeriodTerms } from "@/lib/periods/shared";
 
-const groups = [
+const groupsFor = (terms: PeriodTerms) => [
   {
     label: "Utama",
     items: [{ href: "/admin/dashboard", label: "Dashboard" }],
   },
   {
-    label: "TPK",
-    items: [{ href: "/admin/tpk", label: "Pendampingan TPK" }],
+    label: terms.assistance,
+    items: [{ href: "/admin/tpk", label: terms.assistanceTitle }],
   },
   {
-    label: "SUB PPKBD",
+    label: terms.cadreGroup,
     items: [
       { href: "/admin/sub/akseptor", label: "Akseptor KB" },
       { href: "/admin/sub/data-kerja", label: "Data Kerja" },
@@ -24,15 +25,14 @@ const groups = [
   {
     label: "Master Data",
     items: [
-      { href: "/admin/master/kader", label: "Kader" },
-      { href: "/admin/master/tim-tpk", label: "Tim TPK" },
+      { href: "/admin/master/kader", label: terms.cadre },
+      { href: "/admin/master/tim-tpk", label: terms.team },
     ],
   },
   {
     label: "Laporan",
     items: [
       { href: "/admin/laporan", label: "Laporan dan Ekspor" },
-      { href: "/admin/arsip-laporan", label: "Arsip Laporan" },
     ],
   },
   {
@@ -51,8 +51,14 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AdminNav() {
+const PERIOD_PATHS = /^\/admin\/(dashboard|tpk|sub|master|laporan|pengaturan\/periode|pengaturan\/tanda-tangan)/;
+
+export function AdminNav({ periods = [] }: { periods?: Period[] }) {
   const pathname = usePathname();
+  const requested = parseYear(useSearchParams().get("tahun"));
+  const selected = periods.find((period) => period.year === requested);
+  const current = selected ?? periods.find((period) => period.is_active);
+  const groups = groupsFor(periodTerms(current?.structure));
   const [open, setOpen] = useState(false);
 
   return (
@@ -82,7 +88,7 @@ export function AdminNav() {
                 return (
                   <li key={item.href}>
                     <Link
-                      href={item.href}
+                      href={selected && PERIOD_PATHS.test(item.href) ? `${item.href}?tahun=${selected.year}` : item.href}
                       onClick={() => setOpen(false)}
                       aria-current={active ? "page" : undefined}
                       className={`block rounded-lg px-3 py-2 text-sm ${

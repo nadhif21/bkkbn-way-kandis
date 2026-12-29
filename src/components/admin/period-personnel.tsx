@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { addArea, removePersonnel, savePersonnel } from "@/app/admin/(protected)/pengaturan/periode/actions";
 import type { CadreDraft, OfficialDraft, PersonnelCatalog, TeamDraft } from "@/lib/periods/personnel";
-import { areaLabel, normalizeName, type OfficialRole } from "@/lib/periods/shared";
+import { adaptCadreType, adaptPosition, areaLabel, normalizeName, parseStructure, periodTerms, roleLabel, teamLabel, type OfficialRole, type PeriodStructure } from "@/lib/periods/shared";
 import {
   ActionMessage,
   ConfirmButton,
   Field,
-  areaKey,
+  sharesArea,
   card,
   periodInput,
   primaryButton,
@@ -18,9 +18,17 @@ import {
 } from "./period-ui";
 
 export const emptyCadre: CadreDraft = { name: "", phone: "", address: "", cadre_type: "Sub PPKBD", rt: "", lk: "" };
-export const emptyTeam: TeamDraft = { team_number: "", description: "" };
+export const emptyTeam: TeamDraft = { team_number: "", description: "", rt: "", lk: "" };
 
-export function CadreFields({ value, onChange }: { value: CadreDraft; onChange: (value: CadreDraft) => void }) {
+export function newCadre(structure: unknown): CadreDraft {
+  return { ...emptyCadre, cadre_type: periodTerms(structure).cadreField };
+}
+
+export function reuseCadre(item: CadreDraft, structure: unknown): CadreDraft {
+  return { ...item, cadre_type: adaptCadreType(item.cadre_type, structure) };
+}
+
+export function CadreFields({ value, onChange, multiRt = false }: { value: CadreDraft; onChange: (value: CadreDraft) => void; multiRt?: boolean }) {
   const set = (key: keyof CadreDraft) => (event: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [key]: event.target.value });
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
@@ -28,7 +36,7 @@ export function CadreFields({ value, onChange }: { value: CadreDraft; onChange: 
         <input className={periodInput} value={value.name} onChange={set("name")} maxLength={150} required />
       </Field>
       <Field label="RT">
-        <input className={periodInput} value={value.rt} onChange={set("rt")} maxLength={20} placeholder="01" />
+        <input className={periodInput} value={value.rt} onChange={set("rt")} maxLength={multiRt ? 100 : 20} placeholder={multiRt ? "01/02" : "01"} />
       </Field>
       <Field label="LK">
         <input className={periodInput} value={value.lk} onChange={set("lk")} maxLength={150} placeholder="I" />
@@ -46,7 +54,26 @@ export function CadreFields({ value, onChange }: { value: CadreDraft; onChange: 
   );
 }
 
-export function TeamFields({ value, onChange }: { value: TeamDraft; onChange: (value: TeamDraft) => void }) {
+export function TeamFields({ value, onChange, structure }: { value: TeamDraft; onChange: (value: TeamDraft) => void; structure?: PeriodStructure }) {
+  if (periodTerms(structure).isNew) {
+    const set = (key: keyof TeamDraft) => (event: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [key]: event.target.value });
+    return (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <Field label="Nama pendamping KRS" className="lg:col-span-2">
+          <input className={periodInput} value={value.team_number} onChange={set("team_number")} maxLength={150} required />
+        </Field>
+        <Field label="RT">
+          <input className={periodInput} value={value.rt} onChange={set("rt")} maxLength={100} placeholder="01/02" />
+        </Field>
+        <Field label="LK">
+          <input className={periodInput} value={value.lk} onChange={set("lk")} maxLength={150} placeholder="I" />
+        </Field>
+        <Field label="Keterangan" className="sm:col-span-2">
+          <input className={periodInput} value={value.description} onChange={set("description")} maxLength={500} />
+        </Field>
+      </div>
+    );
+  }
   return (
     <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
       <Field label="Nomor tim">
@@ -79,6 +106,8 @@ type ManagerProps = { year: number; catalog: PersonnelCatalog };
 
 export function CadreManager({ year, catalog }: ManagerProps) {
   const cadres = catalog.byYear[year]?.cadres ?? [];
+  const structure = parseStructure(catalog.structures[year]);
+  const terms = periodTerms(structure);
   const [editing, setEditing] = useState<CadreDraft | null>(null);
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
@@ -89,17 +118,16 @@ export function CadreManager({ year, catalog }: ManagerProps) {
     normalizeName(`${item.name} ${areaLabel(item.rt, item.lk)} ${item.phone}`).includes(normalizeName(search)),
   );
   const match = adding && editing && !editing.cadre_id ? reusable.find((item) => normalizeName(item.name) === normalizeName(editing.name)) : undefined;
-  const key = editing ? areaKey(editing.rt, editing.lk) : "";
-  const holder = key ? cadres.find((item) => item.cadre_id !== editing?.cadre_id && areaKey(item.rt, item.lk) === key) : undefined;
+  const holder = editing ? cadres.find((item) => item.cadre_id !== editing.cadre_id && sharesArea(item, editing)) : undefined;
 
   return (
     <section className={`${card} space-y-4`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Kader {year}</h2>
+          <h2 className="text-lg font-semibold">{terms.cadre} {year}</h2>
           <p className="text-sm text-muted-foreground">{cadres.length} kader bertugas pada periode ini.</p>
         </div>
-        <button type="button" className={primaryButton} onClick={() => { setAdding(true); setEditing({ ...emptyCadre }); }}>
+        <button type="button" className={primaryButton} onClick={() => { setAdding(true); setEditing(newCadre(structure)); }}>
           Tambah kader
         </button>
       </div>
@@ -120,7 +148,7 @@ export function CadreManager({ year, catalog }: ManagerProps) {
                 value={editing.cadre_id ?? ""}
                 onChange={(event) => {
                   const found = reusable.find((item) => item.cadre_id === event.target.value);
-                  setEditing(found ? { ...found } : { ...emptyCadre });
+                  setEditing(found ? reuseCadre(found, structure) : newCadre(structure));
                 }}
               >
                 <option value="">Kader baru</option>
@@ -132,7 +160,7 @@ export function CadreManager({ year, catalog }: ManagerProps) {
               </select>
             </Field>
           ) : null}
-          <CadreFields value={editing} onChange={setEditing} />
+          <CadreFields value={editing} onChange={setEditing} multiRt={catalog.structureSupported} />
           {match ? <p className="text-xs text-[#003f5a]">Nama ini sudah terdaftar. Identitas kader yang sama akan dipakai kembali.</p> : null}
           {holder ? <p className="text-xs text-destructive">RT/LK ini sudah dipegang oleh {holder.name}.</p> : null}
           <div className="flex gap-2">
@@ -192,17 +220,21 @@ export function TeamManager({ year, catalog }: ManagerProps) {
   const [adding, setAdding] = useState(false);
   const { pending, result, run } = usePeriodAction();
   const present = new Set(teams.map((item) => item.team_id));
-  const reusable = catalog.teams.filter((item) => !present.has(item.team_id));
+  const structure = parseStructure(catalog.structures[year]);
+  const terms = periodTerms(structure);
+  const noun = terms.isNew ? "pendamping" : "tim";
+  const reusable = catalog.teams.filter((item) => !present.has(item.team_id) && item.structure === structure);
+  const holder = terms.isNew && editing ? teams.find((item) => item.team_id !== editing.team_id && sharesArea(item, editing)) : undefined;
 
   return (
     <section className={`${card} space-y-4`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Tim TPK {year}</h2>
-          <p className="text-sm text-muted-foreground">{teams.length} tim pada periode ini.</p>
+          <h2 className="text-lg font-semibold">{terms.team} {year}</h2>
+          <p className="text-sm text-muted-foreground">{teams.length} {noun} pada periode ini.</p>
         </div>
         <button type="button" className={primaryButton} onClick={() => { setAdding(true); setEditing({ ...emptyTeam }); }}>
-          Tambah tim
+          Tambah {noun}
         </button>
       </div>
       <ActionMessage result={result} />
@@ -214,9 +246,9 @@ export function TeamManager({ year, catalog }: ManagerProps) {
             run(() => savePersonnel(year, "team", editing), () => setEditing(null));
           }}
         >
-          <h3 className="font-semibold">{adding ? "Tambah tim" : `Ubah Tim ${editing.team_number}`}</h3>
+          <h3 className="font-semibold">{adding ? `Tambah ${noun}` : `Ubah ${teamLabel(structure, editing.team_number)}`}</h3>
           {adding && reusable.length > 0 ? (
-            <Field label="Gunakan tim dari periode lain">
+            <Field label={`Gunakan ${noun} dari periode lain`}>
               <select
                 className={periodInput}
                 value={editing.team_id ?? ""}
@@ -225,16 +257,17 @@ export function TeamManager({ year, catalog }: ManagerProps) {
                   setEditing(found ? { ...found } : { ...emptyTeam });
                 }}
               >
-                <option value="">Tim baru</option>
+                <option value="">{terms.isNew ? "Pendamping baru" : "Tim baru"}</option>
                 {reusable.map((item) => (
-                  <option key={item.team_id} value={item.team_id}>Tim {item.team_number}{item.lastYear ? ` (terakhir ${item.lastYear})` : ""}</option>
+                  <option key={item.team_id} value={item.team_id}>{teamLabel(structure, item.team_number)}{item.lastYear ? ` (terakhir ${item.lastYear})` : ""}</option>
                 ))}
               </select>
             </Field>
           ) : null}
-          <TeamFields value={editing} onChange={setEditing} />
+          <TeamFields value={editing} onChange={setEditing} structure={structure} />
+          {holder ? <p className="text-xs text-destructive">RT/LK ini sudah dipegang oleh {holder.team_number}.</p> : null}
           <div className="flex gap-2">
-            <button type="submit" className={primaryButton} disabled={pending}>{pending ? "Menyimpan..." : "Simpan"}</button>
+            <button type="submit" className={primaryButton} disabled={pending || Boolean(holder)}>{pending ? "Menyimpan..." : "Simpan"}</button>
             <button type="button" className={secondaryButton} onClick={() => setEditing(null)}>Batal</button>
           </div>
         </form>
@@ -243,17 +276,19 @@ export function TeamManager({ year, catalog }: ManagerProps) {
         <table className="data-table w-full min-w-[480px] text-left text-sm">
           <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="px-3 py-2 font-medium">Tim</th>
-              <th className="px-3 py-2 font-medium">Deskripsi</th>
+              <th className="px-3 py-2 font-medium">{terms.isNew ? "Nama" : "Tim"}</th>
+              {terms.isNew ? <th className="px-3 py-2 font-medium">RT / LK</th> : null}
+              <th className="px-3 py-2 font-medium">{terms.isNew ? "Keterangan" : "Deskripsi"}</th>
               <th className="px-3 py-2 text-right font-medium">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {teams.length === 0 ? (
-              <tr><td colSpan={3} className="px-3 py-8 text-center text-muted-foreground">Belum ada tim.</td></tr>
+              <tr><td colSpan={terms.isNew ? 4 : 3} className="px-3 py-8 text-center text-muted-foreground">Belum ada {noun}.</td></tr>
             ) : teams.map((item) => (
               <tr key={item.team_id}>
-                <td className="px-3 py-2 font-medium">Tim {item.team_number}</td>
+                <td className="px-3 py-2 font-medium">{teamLabel(structure, item.team_number)}</td>
+                {terms.isNew ? <td className="px-3 py-2">{areaLabel(item.rt, item.lk) || "—"}</td> : null}
                 <td className="px-3 py-2">{item.description || "—"}</td>
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap justify-end gap-1">
@@ -263,7 +298,7 @@ export function TeamManager({ year, catalog }: ManagerProps) {
                       danger
                       pending={pending}
                       label="Keluarkan"
-                      message={`Keluarkan Tim ${item.team_number} dari periode ${year}?`}
+                      message={`Keluarkan ${teamLabel(structure, item.team_number)} dari periode ${year}?`}
                       onConfirm={() => run(() => removePersonnel(year, "team", item.team_id!))}
                     />
                   </div>
@@ -282,13 +317,15 @@ export function OfficialPicker({
   value,
   onChange,
   catalog,
+  structure,
 }: {
   role: OfficialRole;
+  structure?: PeriodStructure;
   value: OfficialDraft;
   onChange: (value: OfficialDraft) => void;
   catalog: PersonnelCatalog;
 }) {
-  const label = role.toUpperCase();
+  const label = roleLabel(structure, role);
   const options = [...catalog.officials].sort((a, b) => Number(b.role === role) - Number(a.role === role));
   return (
     <div className="space-y-3">
@@ -300,7 +337,7 @@ export function OfficialPicker({
             const found = options.find((item) => item.official_id === event.target.value);
             onChange(
               found
-                ? { official_id: found.official_id, name: found.name, position: found.role === role ? found.position : label, nip: found.nip }
+                ? { official_id: found.official_id, name: found.name, position: found.role === role ? adaptPosition(found.position, role, structure) : label, nip: found.nip }
                 : { name: "", position: label, nip: "" },
             );
           }}
@@ -308,7 +345,7 @@ export function OfficialPicker({
           <option value="">{label} baru</option>
           {options.map((item) => (
             <option key={item.official_id} value={item.official_id}>
-              {item.name}{item.role ? ` (${item.role.toUpperCase()} ${item.lastYear})` : ""}
+              {item.name}{item.role ? ` (${roleLabel(catalog.structures[item.lastYear ?? 0], item.role)} ${item.lastYear})` : ""}
             </option>
           ))}
         </select>
@@ -320,7 +357,8 @@ export function OfficialPicker({
 
 export function OfficialManager({ year, catalog, role }: ManagerProps & { role: OfficialRole }) {
   const current = catalog.byYear[year]?.[role] ?? null;
-  const label = role.toUpperCase();
+  const structure = parseStructure(catalog.structures[year]);
+  const label = roleLabel(structure, role);
   const [editing, setEditing] = useState<OfficialDraft | null>(null);
   const { pending, result, run } = usePeriodAction();
 
@@ -343,7 +381,7 @@ export function OfficialManager({ year, catalog, role }: ManagerProps & { role: 
             run(() => savePersonnel(year, role, editing), () => setEditing(null));
           }}
         >
-          <OfficialPicker role={role} value={editing} onChange={setEditing} catalog={catalog} />
+          <OfficialPicker role={role} value={editing} onChange={setEditing} catalog={catalog} structure={structure} />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryButton} disabled={pending}>{pending ? "Menyimpan..." : "Simpan"}</button>
             <button type="button" className={secondaryButton} onClick={() => setEditing(null)}>Batal</button>
@@ -370,7 +408,7 @@ export function OfficialManager({ year, catalog, role }: ManagerProps & { role: 
   );
 }
 
-export type AreaRow = { id: string; label: string; cadre: string | null; families: number };
+export type AreaRow = { id: string; label: string; cadre: string | null; assistant?: string | null; families: number };
 
 export function AreaManager({ areas, unassigned }: { areas: AreaRow[]; unassigned: number }) {
   const [rt, setRt] = useState("");
@@ -412,6 +450,7 @@ export function AreaManager({ areas, unassigned }: { areas: AreaRow[]; unassigne
               <span className="text-xs text-muted-foreground">{area.families} keluarga</span>
             </div>
             <p className={area.cadre ? "text-muted-foreground" : "font-medium text-[#97472e]"}>{area.cadre ?? "Belum ada kader"}</p>
+            {area.assistant !== undefined ? <p className="text-xs text-[#003f5a]">KRS: {area.assistant ?? "Belum ada pendamping"}</p> : null}
           </div>
         ))}
       </div>

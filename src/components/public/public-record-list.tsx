@@ -9,6 +9,7 @@ import { RealtimeFilterForm } from "@/components/ui/realtime-filter-form";
 import { LoadingRegion } from "@/components/ui/loading-state";
 import type { KbInputPerson } from "./kb-input-dialog";
 import { periodModule } from "@/lib/periods/modules";
+import { periodTerms } from "@/lib/periods/shared";
 
 const PAGE_SIZE = 25;
 
@@ -113,7 +114,11 @@ export async function PublicRecordList({
   const baseShown = fixedParent && publicModule.detail
     ? (await import("@/lib/modules/definitions")).modules[publicModule.detail.history]
     : definition;
-  const shownDefinition = periodYear ? periodModule(baseShown) : baseShown;
+  const structure = result.ok ? result.structure : references.structure;
+  const terms = periodTerms(structure);
+  const shownDefinition = periodYear ? periodModule(baseShown, structure) : baseShown;
+  const assistantFilter = terms.isNew && shownDefinition.key === "tpk";
+  const filterOptions = assistantFilter ? references.options.tpk_teams : references.options.cadres;
   const columns = publicFields(shownDefinition, false).filter((field) => !(fixedParent && field.name === shownDefinition.parentFilter?.column));
   const monthColumns = new Set(MONTHS.map((month) => month.column));
   const supportsCadre = baseShown.fields.some((field) => field.name === "cadre_id" || field.name === "recorded_by") || shownDefinition.key === "kb";
@@ -168,11 +173,11 @@ export async function PublicRecordList({
           {supportsCadre ? (
             <div>
               <label htmlFor="public-cadre" className="mb-1 block text-xs font-medium text-slate-600">
-                Nama Kader
+                {assistantFilter ? "Nama Pendamping KRS" : terms.isNew ? "Nama Kader KB dan Dalduk" : "Nama Kader"}
               </label>
               <select id="public-cadre" name="kader" defaultValue={cadre} className="h-10 min-w-48 rounded-lg border border-slate-300 bg-white px-3 text-sm">
-                <option value="">Semua Kader</option>
-                {references.options.cadres.map((option) => (
+                <option value="">{assistantFilter ? "Semua Pendamping" : "Semua Kader"}</option>
+                {filterOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>

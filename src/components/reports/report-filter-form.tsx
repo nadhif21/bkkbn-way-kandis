@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { RealtimeFilterForm } from "@/components/ui/realtime-filter-form";
+import { periodTerms, type PeriodStructure } from "@/lib/periods/shared";
 import {
   MONTH_NAMES,
   REPORT_TYPES,
   isReportType,
+  reportTypeLabel,
   reportUsesFilter,
   type ReportType,
 } from "@/lib/reports/types";
@@ -25,7 +27,7 @@ export function ReportFilterForm({
   teams: Option[];
   variant: "public" | "admin";
   signers?: { pkkbd: string; plkb: string };
-  periods?: { year: number; is_active: boolean }[];
+  periods?: { year: number; is_active: boolean; structure?: PeriodStructure }[];
 }) {
   const initialType = isReportType(values.jenis) ? values.jenis : "kesertaan-kb";
   const [type, setType] = useState<ReportType>(initialType);
@@ -43,11 +45,13 @@ export function ReportFilterForm({
   } else if (signers && (signers.pkkbd !== knownSigners?.pkkbd || signers.plkb !== knownSigners?.plkb)) {
     setKnownSigners(signers);
   }
+  const structure = periods?.find((period) => String(period.year) === year)?.structure;
+  const terms = periodTerms(structure);
   const switchingYear = Boolean(periods) && year !== (values.tahun || "");
   const showMonth = reportUsesFilter(type, "month") && (type !== "kesertaan-kb" || !cadre);
   const showSigners = type === "kesertaan-kb" && !cadre;
   const signerFields = [
-    { name: "nama_pkkbd", label: "Nama PPKBD", value: pkkbdSigner ?? knownSigners?.pkkbd, onChange: setPkkbdSigner },
+    { name: "nama_pkkbd", label: `Nama ${terms.leader}`, value: pkkbdSigner ?? knownSigners?.pkkbd, onChange: setPkkbdSigner },
     { name: "nama_plkb", label: "Nama PLKB", value: plkbSigner ?? knownSigners?.plkb, onChange: setPlkbSigner },
   ];
 
@@ -81,7 +85,7 @@ export function ReportFilterForm({
           className={inputClass}
         >
           {REPORT_TYPES.map((item) => (
-            <option key={item.value} value={item.value}>{item.label}</option>
+            <option key={item.value} value={item.value}>{reportTypeLabel(item.value, structure)}</option>
           ))}
         </select>
       </div>
@@ -182,9 +186,9 @@ export function ReportFilterForm({
         </div>
       ) : null}
 
-      {reportUsesFilter(type, "cadre") ? (
+      {reportUsesFilter(type, "cadre", structure) ? (
         <div>
-          <label htmlFor="kader" className={labelClass}>Kader</label>
+          <label htmlFor="kader" className={labelClass}>{terms.cadre}</label>
           <select
             id="kader"
             name="kader"
@@ -202,9 +206,9 @@ export function ReportFilterForm({
 
       {reportUsesFilter(type, "team") ? (
         <div>
-          <label htmlFor="tim" className={labelClass}>Tim TPK</label>
+          <label htmlFor="tim" className={labelClass}>{terms.team}</label>
           <select key={periods ? values.tahun : "tim"} id="tim" name="tim" defaultValue={values.tim || ""} className={inputClass}>
-            <option value="">Semua tim</option>
+            <option value="">{terms.isNew ? "Semua pendamping" : "Semua tim"}</option>
             {teams.map((team) => (
               <option key={team.value} value={team.value}>{team.label}</option>
             ))}

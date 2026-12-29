@@ -11,7 +11,7 @@ import { PeriodFilterBar } from "@/components/admin/period-filter";
 import { PeriodSignatures, type SignatureRow } from "@/components/admin/period-signatures";
 import { loadPeriodContext, loadPeriods, resolvePeriod } from "@/lib/periods/data";
 import { signatureUrls } from "@/lib/periods/personnel";
-import { areaLabel } from "@/lib/periods/shared";
+import { assignedAreaIds, roleLabel, summarizeAreas } from "@/lib/periods/shared";
 
 export const metadata: Metadata = {
   title: "Tanda Tangan | BKKBN Way Kandis",
@@ -66,18 +66,18 @@ async function SignatureContent({
         kind: role,
         id: item.official_id,
         name: item.name,
-        label: role.toUpperCase(),
+        label: roleLabel(context.structure, role),
         url: item.signature_path ? urls[item.signature_path] ?? null : null,
         hasSignature: Boolean(item.signature_path),
       }];
     });
     const cadres: SignatureRow[] = context.cadres.map((item) => {
-      const area = item.area_id ? context.areaById.get(item.area_id) : undefined;
+      const area = summarizeAreas(assignedAreaIds(item), context.areaById).label;
       return {
         kind: "cadre",
         id: item.cadre_id,
         name: item.name,
-        label: area ? areaLabel(area.rt_number, area.environment) : "Kader",
+        label: area || "Kader",
         url: item.signature_path ? urls[item.signature_path] ?? null : null,
         hasSignature: Boolean(item.signature_path),
       };
@@ -86,7 +86,7 @@ async function SignatureContent({
       <div>
         <PeriodFilterBar action="/admin/pengaturan/tanda-tangan" periods={periods.periods} period={period} />
         <LoadingRegion variant="signature">
-          <PeriodSignatures key={period.year} year={period.year} officials={officials} cadres={cadres} />
+          <PeriodSignatures key={period.year} year={period.year} structure={context.structure} officials={officials} cadres={cadres} />
         </LoadingRegion>
       </div>
     );

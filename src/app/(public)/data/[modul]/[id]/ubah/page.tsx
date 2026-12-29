@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PublicRecordForm } from "@/components/public/public-record-form";
 import { getPublicRecord, identityValue, loadPublicReferences } from "@/lib/public/data";
-import { getPublicModule, publicFields, publicListPath } from "@/lib/public/modules";
+import { getPublicModule, publicFields, publicListPath, publicModuleFor } from "@/lib/public/modules";
 import { periodModule } from "@/lib/periods/modules";
 
 export const metadata: Metadata = {
@@ -31,14 +31,15 @@ export default function Page({ params }: { params: Promise<{ modul: string; id: 
 
 async function Content({ params }: { params: Promise<{ modul: string; id: string }> }) {
   const { modul, id } = await params;
-  const publicModule = getPublicModule(modul);
-  if (!publicModule) notFound();
+  const base = getPublicModule(modul);
+  if (!base) notFound();
 
-  const [record, references] = await Promise.all([getPublicRecord(publicModule.key, id), loadPublicReferences()]);
+  const [record, references] = await Promise.all([getPublicRecord(base.key, id), loadPublicReferences()]);
+  const publicModule = publicModuleFor(base, references.structure);
   if (!record.ok && record.notFound) notFound();
   const listPath = publicListPath(publicModule.key);
 
-  const definition = references.periodYear ? periodModule(publicModule.definition) : publicModule.definition;
+  const definition = references.periodYear ? periodModule(base.definition, references.structure) : base.definition;
   const initialValues: Record<string, string> = {};
   if (record.ok) {
     for (const field of definition.fields) initialValues[field.name] = toInputValue(record.row[field.name]);

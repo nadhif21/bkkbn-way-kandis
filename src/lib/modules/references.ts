@@ -96,7 +96,8 @@ export function relationLabel(record: Record<string, unknown>, field: string): s
   if (field === "recorded_by") return String(relation("recorder")?.name ?? "");
   if (field === "team_id") {
     const team = relation("team");
-    return team ? `Tim ${team.team_number}` : "";
+    if (!team) return "";
+    return team.label ? String(team.label) : `Tim ${team.team_number}`;
   }
   if (field === "family_id") {
     const family = relation("family");

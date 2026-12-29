@@ -2,6 +2,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ModuleList, type ListSearchParams } from "@/components/admin/module-list";
 import type { ModuleDefinition } from "@/lib/modules/types";
+import { requireAdministrator } from "@/lib/auth/administrator";
+import { loadPeriods, resolvePeriod } from "@/lib/periods/data";
+import { periodModule } from "@/lib/periods/modules";
+import { createClient } from "@/lib/supabase/server";
 import { PageSkeleton, PeriodFilterSkeleton, PersonnelSkeleton } from "@/components/ui/loading-skeleton";
 
 function ListSkeleton({ moduleKey }: { moduleKey: ModuleDefinition["key"] }) {
@@ -45,12 +49,30 @@ export function ModuleListPage({
 }) {
   return (
     <>
-      <ModuleHeader definition={definition}>{actions}</ModuleHeader>
+      <Suspense fallback={<div className="mb-6 h-16 animate-pulse rounded-lg bg-muted" />}>
+        <PeriodModuleHeader definition={definition} searchParams={searchParams}>{actions}</PeriodModuleHeader>
+      </Suspense>
       <Suspense fallback={<ListSkeleton moduleKey={definition.key} />}>
         <ModuleListLoader definition={definition} searchParams={searchParams} />
       </Suspense>
     </>
   );
+}
+
+async function PeriodModuleHeader({
+  definition,
+  searchParams,
+  children,
+}: {
+  definition: ModuleDefinition;
+  searchParams: Promise<ListSearchParams>;
+  children?: React.ReactNode;
+}) {
+  await requireAdministrator();
+  const params = await searchParams;
+  const periods = await loadPeriods(await createClient());
+  const shown = periods ? periodModule(definition, resolvePeriod(periods, params.tahun).structure) : definition;
+  return <ModuleHeader definition={shown}>{children}</ModuleHeader>;
 }
 
 async function ModuleListLoader({

@@ -7,12 +7,13 @@ import { PeriodPanelSkeleton } from "@/components/ui/loading-skeleton";
 import { LoadingRegion } from "@/components/ui/loading-state";
 import { activatePeriod, deletePeriod } from "@/app/admin/(protected)/pengaturan/periode/actions";
 import type { PersonnelCatalog } from "@/lib/periods/personnel";
-import type { Period } from "@/lib/periods/shared";
+import { periodTerms, type Period } from "@/lib/periods/shared";
 import { PeriodCreateForm } from "./period-create-form";
 import { AreaManager, CadreManager, OfficialManager, TeamManager, type AreaRow } from "./period-personnel";
 import { ActionMessage, ConfirmButton, Field, card, periodInput, primaryButton, secondaryButton, usePeriodAction } from "./period-ui";
 
-function DeletePeriodConfirm({ year, onCancel, onConfirm }: { year: number; onCancel: () => void; onConfirm: () => void }) {
+function DeletePeriodConfirm({ year, structure, onCancel, onConfirm }: { year: number; structure: Period["structure"]; onCancel: () => void; onConfirm: () => void }) {
+  const terms = periodTerms(structure);
   const [typed, setTyped] = useState("");
   return (
     <form
@@ -24,8 +25,8 @@ function DeletePeriodConfirm({ year, onCancel, onConfirm }: { year: number; onCa
     >
       <p className="text-sm font-semibold text-destructive">Hapus periode {year}?</p>
       <p className="text-sm text-muted-foreground">
-        Data Kesertaan KB, Pendampingan TPK, Akseptor, dan penugasan personel periode {year} akan dihapus permanen.
-        Data Kerja SUB PPKBD tetap disimpan. Keluarga yang hanya ada di periode ini akan dipindahkan ke periode aktif.
+        Data Kesertaan KB, {terms.assistanceTitle}, Akseptor, dan penugasan personel periode {year} akan dihapus permanen.
+        Data Kerja {terms.cadreGroup} tetap disimpan. Keluarga yang hanya ada di periode ini akan dipindahkan ke periode aktif.
       </p>
       <Field label={`Ketik ${year} untuk mengonfirmasi`} className="max-w-48">
         <input className={periodInput} value={typed} onChange={(event) => setTyped(event.target.value)} inputMode="numeric" autoComplete="off" autoFocus />
@@ -101,6 +102,7 @@ export function PeriodPanel({
           {periods.map((period) => {
             const draft = catalog.byYear[period.year];
             const current = period.year === selected.year;
+            const terms = periodTerms(period.structure);
             return (
               <li key={period.year} className={`flex flex-wrap items-center justify-between gap-3 p-3 ${current ? "bg-[#eff5ef]" : ""}`}>
                 <Link href={`/admin/pengaturan/periode?tahun=${period.year}`} className="min-w-56 flex-1" aria-current={current ? "true" : undefined}>
@@ -109,8 +111,8 @@ export function PeriodPanel({
                     {period.is_active ? <span className="rounded-full bg-[#134235] px-2 py-0.5 text-xs font-medium text-white">Aktif</span> : null}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {draft?.cadres.length ?? 0} kader · {draft?.teams.length ?? 0} tim TPK
-                    {draft?.ppkbd ? ` · PPKBD ${draft.ppkbd.name}` : ""}
+                    {draft?.cadres.length ?? 0} {terms.isNew ? "kader KB dan Dalduk" : "kader"} · {draft?.teams.length ?? 0} {terms.isNew ? "pendamping KRS" : "tim TPK"}
+                    {draft?.ppkbd ? ` · ${terms.leader} ${draft.ppkbd.name}` : ""}
                     {draft?.plkb ? ` · PLKB ${draft.plkb.name}` : ""}
                   </span>
                 </Link>
@@ -136,6 +138,7 @@ export function PeriodPanel({
                 {!period.is_active && deleting === period.year ? (
                   <DeletePeriodConfirm
                     year={period.year}
+                    structure={period.structure}
                     onCancel={() => setDeleting(null)}
                     onConfirm={() => {
                       setDeleting(null);

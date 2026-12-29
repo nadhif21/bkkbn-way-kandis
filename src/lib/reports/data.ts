@@ -6,6 +6,7 @@ import { KB_CODE_NAMES, KB_CODES, MONTHS, UUID_PATTERN } from "@/lib/modules/def
 import { fetchAllRows } from "@/lib/modules/references";
 import kbSourceOrder from "./kb-source-order.json";
 import { cadreInfo, familyPlacement, loadFamilyAreas, loadPeriodContext, loadPeriods, resolvePeriod, type PeriodContext } from "@/lib/periods/data";
+import { periodTerms, summarizeAreas, teamLabel } from "@/lib/periods/shared";
 import {
   MONTH_NAMES,
   isReportType,
@@ -91,13 +92,18 @@ export async function resolveReportFilters(
   const periods = await loadPeriods(supabase);
   if (!periods) return { filters: parseReportFilters(params), periods: null };
   const requested = params instanceof URLSearchParams ? params.get("tahun") : params.tahun;
-  const year = String(resolvePeriod(periods, requested).year);
+  const period = resolvePeriod(periods, requested);
+  const year = String(period.year);
+  let filters: ReturnType<typeof parseReportFilters>;
   if (params instanceof URLSearchParams) {
     const next = new URLSearchParams(params);
     next.set("tahun", year);
-    return { filters: parseReportFilters(next), periods };
+    filters = parseReportFilters(next);
+  } else {
+    filters = parseReportFilters({ ...params, tahun: year });
   }
-  return { filters: parseReportFilters({ ...params, tahun: year }), periods };
+  if (!("error" in filters) && !reportUsesFilter(filters.type, "cadre", period.structure)) filters.cadreId = null;
+  return { filters, periods };
 }
 
 export function filtersToQuery(filters: ReportFilters) {
@@ -241,8 +247,9 @@ async function loadSignatures(supabase: SupabaseClient): Promise<SignatureInfo[]
 async function namesForFilters(supabase: SupabaseClient, filters: ReportFilters, context: PeriodContext | null) {
   const labels: string[] = [];
   if (context) {
-    if (filters.cadreId) labels.push(`Kader: ${context.cadreById.get(filters.cadreId)?.name || "-"}`);
-    if (filters.teamId) labels.push(`Tim: ${context.teamById.get(filters.teamId)?.team_number || "-"}`);
+    const terms = periodTerms(context.structure);
+    if (filters.cadreId) labels.push(`${terms.cadre}: ${context.cadreById.get(filters.cadreId)?.name || "-"}`);
+    if (filters.teamId) labels.push(`${terms.teamShort}: ${context.teamById.get(filters.teamId)?.team_number || "-"}`);
     return labels;
   }
   if (filters.cadreId) {
@@ -477,7 +484,10 @@ async function buildKb(supabase: SupabaseClient, filters: ReportFilters, context
       tables,
       summary,
       count: rows.length,
-      ppkbdFormat: buildPpkbdFormat(rows, filters),
+      ppkbdFormat: {
+        ...buildPpkbdFormat(rows, filters),
+        ...(periodTerms(context?.structure).isNew ? { leaderLabel: periodTerms(context?.structure).leader } : {}),
+      },
     };
   }
 
@@ -709,11 +719,21 @@ async function buildTpk(supabase: SupabaseClient, filters: ReportFilters, contex
     }
   }
 
+  const terms = periodTerms(context?.structure);
+  const areaOf = (row: Row) => {
+    const team = context?.teamById.get(String(row.team_id));
+    return context && team ? summarizeAreas(team.area_ids ?? [], context.areaById).label : "";
+  };
   const table: ReportTable = {
     columns: [
       { key: "no", label: "No", width: 28, align: "center" },
       { key: "date", label: "Bulan", width: 62, align: "center" },
-      { key: "team", label: "Tim", width: 45, align: "center" },
+      ...(terms.isNew
+        ? [
+            { key: "team", label: terms.team, width: 110 },
+            { key: "area", label: "RT / LK", width: 80 },
+          ]
+        : [{ key: "team", label: "Tim", width: 45, align: "center" as const }]),
       { key: "target", label: "Sasaran", width: 80 },
       { key: "targetCount", label: "Jumlah Sasaran", width: 55, align: "center" },
       { key: "risk", label: "Beresiko Stunting", width: 55, align: "center" },
@@ -728,6 +748,7 @@ async function buildTpk(supabase: SupabaseClient, filters: ReportFilters, contex
       index + 1,
       monthName(row.reporting_date),
       text(one(row.team)?.team_number),
+      ...(terms.isNew ? [areaOf(row)] : []),
       text(row.target),
       Number(row.target_count ?? 0),
       Number(row.at_risk_count ?? 0),
@@ -742,7 +763,7 @@ async function buildTpk(supabase: SupabaseClient, filters: ReportFilters, contex
 
   const groups = new Map<string, { records: number; target: number; risk: number; assisted: number }>();
   for (const row of rows) {
-    const key = `Tim ${text(one(row.team)?.team_number) || "-"} · ${text(row.target) || "-"}`;
+    const key = `${teamLabel(context?.structure, text(one(row.team)?.team_number) || "-")} · ${text(row.target) || "-"}`;
     const entry = groups.get(key) ?? { records: 0, target: 0, risk: 0, assisted: 0 };
     entry.records += 1;
     entry.target += Number(row.target_count ?? 0);
@@ -755,9 +776,9 @@ async function buildTpk(supabase: SupabaseClient, filters: ReportFilters, contex
     tables: [table],
     summary: [
       {
-        title: "Rekapitulasi berdasarkan tim dan sasaran",
+        title: terms.isNew ? "Rekapitulasi berdasarkan pendamping KRS dan sasaran" : "Rekapitulasi berdasarkan tim dan sasaran",
         columns: [
-          { key: "group", label: "Tim dan Sasaran", width: 220 },
+          { key: "group", label: terms.isNew ? "Pendamping KRS dan Sasaran" : "Tim dan Sasaran", width: 220 },
           { key: "records", label: "Jumlah Catatan", width: 80, align: "center" as const },
           { key: "target", label: "Jumlah Sasaran", width: 80, align: "center" as const },
           { key: "risk", label: "Beresiko Stunting", width: 90, align: "center" as const },
@@ -855,12 +876,23 @@ const titles: Record<ReportFilters["type"], string> = {
   "data-kerja": "LAPORAN DATA KERJA SUB PPKBD",
 };
 
-export async function buildReport(supabase: SupabaseClient, filters: ReportFilters): Promise<ReportDocument> {
+const newTitles: Record<ReportFilters["type"], string> = {
+  "kesertaan-kb": "LAPORAN KB DAN DALDUK",
+  tpk: "LAPORAN PENDAMPINGAN KRS",
+  akseptor: "LAPORAN DATA AKSEPTOR KB",
+  "data-kerja": "LAPORAN DATA KERJA KB DAN DALDUK",
+};
+
+export async function buildReport(supabase: SupabaseClient, requested: ReportFilters): Promise<ReportDocument> {
+  const filters = { ...requested };
   const periods = await loadPeriods(supabase);
   if (periods && !periods.periods.some((item) => item.year === filters.year)) {
     throw new Error(`Periode ${filters.year} tidak tersedia.`);
   }
   const context = periods ? await loadPeriodContext(supabase, filters.year) : null;
+  const terms = periodTerms(context?.structure);
+  const reportTitles = terms.isNew ? newTitles : titles;
+  if (!reportUsesFilter(filters.type, "cadre", context?.structure)) filters.cadreId = null;
   const [region, signatures, filterLabels] = await Promise.all([
     loadRegion(supabase),
     context ? periodSignatures(supabase, filters, context) : loadSignatures(supabase),
@@ -921,15 +953,21 @@ export async function buildReport(supabase: SupabaseClient, filters: ReportFilte
 
   return {
     type: filters.type,
+    structure: context?.structure,
     title: ppkbdReport
-      ? `LAPORAN PPKBD ${filters.year}`
+      ? `LAPORAN ${terms.leader.toUpperCase()} ${filters.year}`
       : filters.type === "kesertaan-kb"
-        ? `${titles[filters.type]} ${filters.year}`
-        : titles[filters.type],
+        ? `${reportTitles[filters.type]} ${filters.year}`
+        : reportTitles[filters.type],
     kbFormat: content.kbFormat,
     ppkbdFormat: content.ppkbdFormat,
     period,
-    region: await regionForCadre(supabase, filters.cadreId, region, context),
+    region: terms.isNew && filters.type === "tpk" && filters.teamId && context
+      ? (() => {
+          const area = summarizeAreas(context.teamById.get(filters.teamId)?.area_ids ?? [], context.areaById);
+          return { ...region, environment: area.environment, rt: area.rt_number };
+        })()
+      : await regionForCadre(supabase, filters.cadreId, region, context),
     filters: [...filterLabels, `Jumlah data: ${content.count.toLocaleString("id-ID")}`],
     tables: content.tables,
     summary: content.summary,
@@ -968,20 +1006,24 @@ async function periodSignatures(
   const ppkbd = context.officials.find((item) => item.role === "ppkbd");
   const plkb = context.officials.find((item) => item.role === "plkb");
   const cadre = filters.cadreId ? context.cadreById.get(filters.cadreId) : undefined;
+  const terms = periodTerms(context.structure);
+  const assistant = terms.isNew && filters.type === "tpk" && filters.teamId ? context.teamById.get(filters.teamId) : undefined;
 
   let left: SignatureInfo;
-  if (filters.cadreId) {
+  if (assistant) {
+    left = { signerType: "kader_sub_ppkbd", name: assistant.team_number, position: terms.team };
+  } else if (filters.cadreId) {
     left = {
       signerType: "kader_sub_ppkbd",
       name: cadre?.name ?? "",
-      position: "Kader Sub PPKBD",
+      position: terms.cadreTitle,
       image: await loadSignatureImage(supabase, cadre?.signature_path),
     };
   } else {
     left = {
       signerType: "kader_sub_ppkbd",
       name: ppkbd?.name ?? "",
-      position: ppkbd?.position || "PPKBD",
+      position: ppkbd?.position || terms.leader,
       nip: ppkbd?.nip || undefined,
       image: await loadSignatureImage(supabase, ppkbd?.signature_path),
     };
